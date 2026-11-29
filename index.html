@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D House Renderings</title>
+<style>
+  :root { --bg:#f4f1ea; --ink:#26241f; --muted:#6e6a61; --line:rgba(38,36,31,.16); --accent:#a87d3a; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#171614; --ink:#efebe3; --muted:#aaa49a; --line:rgba(239,235,227,.16); --accent:#d2a75e; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 56px 20px; }
+  .eyebrow { font-size:12px; letter-spacing:.22em; text-transform:uppercase; color:var(--muted); }
+  h1 { font-weight:400; font-size: clamp(28px, 6vw, 40px); margin:8px 0 8px; }
+  p.lead { color:var(--muted); margin:0 0 32px; }
+  ul { list-style:none; margin:0; padding:0; display:grid; gap:12px; }
+  a.card { display:block; padding:18px 20px; border:1px solid var(--line); border-radius:6px; color:inherit; text-decoration:none; }
+  a.card:hover, a.card:focus-visible { border-color:var(--accent); box-shadow: inset 4px 0 0 var(--accent); outline:none; }
+  a.card strong { display:block; font-weight:500; font-size:18px; }
+  a.card span { color:var(--muted); font-size:14px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">Interactive walkthroughs</div>
+  <h1>3D House Renderings</h1>
+  <p class="lead">Pick a project to explore it in 3D. Works best on a laptop or tablet; phones work too.</p>
+  <ul>
+    <li>
+      <a class="card" href="avenida-residence/">
+        <strong>Avenida Residence</strong>
+        <span>Walk through the house or switch to dollhouse view, with day, dusk and night lighting.</span>
+      </a>
+    </li>
+    <!-- Add new projects here: copy the <li> block above and point href at the new folder. -->
+  </ul>
+</main>
+</body>
+</html>

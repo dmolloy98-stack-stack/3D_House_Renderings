@@ -1,0 +1,427 @@
+// Geometry kit + house shell (walls, openings, floors, ceilings, roof, site)
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { WALLS, ROOMS, roomAt, FOOTPRINT, SKYLIGHT } from './plan.js';
+
+// ---------- batching: one mesh per material per group
+export class Batch {
+  constructor(name) { this.name = name; this.parts = new Map(); }
+  add(geo, mat) {
+    if (!mat) throw new Error('missing material in ' + this.name);
+    let g = geo.index ? geo.toNonIndexed() : geo;
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    if (!this.parts.has(mat)) this.parts.set(mat, []);
+    this.parts.get(mat).push(g);
+  }
+  build({ cast = true, receive = true } = {}) {
+    const grp = new THREE.Group(); grp.name = this.name;
+    for (const [mat, list] of this.parts) {
+      const geo = mergeGeometries(list, false); if (!geo) continue;
+      const m = new THREE.Mesh(geo, mat); m.castShadow = cast && !mat.transparent; m.receiveShadow = receive; m.matrixAutoUpdate = false; grp.add(m);
+    }
+    return grp;
+  }
+}
+
+export const COLL = [];   // [x1,z1,x2,z2] blockers for the walk camera
+export function addColl(x1, z1, x2, z2) { COLL.push([Math.min(x1, x2), Math.min(z1, z2), Math.max(x1, x2), Math.max(z1, z2)]); }
+
+// world-projected UVs: textures are scaled in feet
+function uvFor(p, n) {
+  const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z);
+  if (ay >= ax && ay >= az) return [p.x, p.z];
+  if (ax >= az) return [p.z * Math.sign(n.x || 1) * -1, p.y];
+  return [p.x * Math.sign(n.z || 1), p.y];
+}
+const _v = new THREE.Vector3();
+export function quad(batch, mat, p0, u, v, worldUV = true) {
+  const n = new THREE.Vector3().crossVectors(u, v).normalize();
+  const P = [p0.clone(), p0.clone().add(u), p0.clone().add(u).add(v), p0.clone().add(v)];
+  const pos = new Float32Array(18), nor = new Float32Array(18), uv = new Float32Array(12);
+  const idx = [0, 1, 2, 0, 2, 3];
+  const lu = u.length(), lv = v.length(), luv = [[0, 0], [lu, 0], [lu, lv], [0, lv]];
+  idx.forEach((k, i) => {
+    pos.set([P[k].x, P[k].y, P[k].z], i * 3); nor.set([n.x, n.y, n.z], i * 3);
+    uv.set(worldUV ? uvFor(P[k], n) : luv[k], i * 2);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  batch.add(g, mat);
+}
+export function tri(batch, mat, a, b, c, ua, ub, uc) {
+  const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize();
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z]), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array([n.x, n.y, n.z, n.x, n.y, n.z, n.x, n.y, n.z]), 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([...ua, ...ub, ...uc]), 2));
+  batch.add(g, mat);
+}
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+// axis-aligned box from (x1,y1,z1) to (x2,y2,z2); mats = material or {px,nx,py,ny,pz,nz}; skip = set of faces
+export function box(batch, mats, x1, y1, z1, x2, y2, z2, skip = '') {
+  const m = (k) => (mats && mats.isMaterial) ? mats : (mats[k] || mats.d);
+  const dx = x2 - x1, dy = y2 - y1, dz = z2 - z1;
+  if (!skip.includes('px') && m('px')) quad(batch, m('px'), V(x2, y1, z2), V(0, 0, -dz), V(0, dy, 0));
+  if (!skip.includes('nx') && m('nx')) quad(batch, m('nx'), V(x1, y1, z1), V(0, 0, dz), V(0, dy, 0));
+  if (!skip.includes('py') && m('py')) quad(batch, m('py'), V(x1, y2, z2), V(dx, 0, 0), V(0, 0, -dz));
+  if (!skip.includes('ny') && m('ny')) quad(batch, m('ny'), V(x1, y1, z1), V(dx, 0, 0), V(0, 0, dz));
+  if (!skip.includes('pz') && m('pz')) quad(batch, m('pz'), V(x1, y1, z2), V(dx, 0, 0), V(0, dy, 0));
+  if (!skip.includes('nz') && m('nz')) quad(batch, m('nz'), V(x2, y1, z1), V(-dx, 0, 0), V(0, dy, 0));
+}
+
+// Local frame for furniture: position (x,z) in plan feet, rotation in quarter turns or radians
+export class Xf {
+  constructor(batch, x, z, rot = 0, y = 0) { this.b = batch; this.m = new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), rot), V(1, 1, 1)); this.rot = rot; }
+  with(batch) { const o = Object.create(this); o.b = batch; return o; }
+  box(mat, x1, y1, z1, x2, y2, z2, skip = '') {
+    const tmp = new Batch('tmp'); box(tmp, mat, x1, y1, z1, x2, y2, z2, skip);
+    for (const [mm, list] of tmp.parts) for (const g of list) { g.applyMatrix4(this.m); this.b.add(g, mm); }
+  }
+  geo(geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
+    const g = geo.clone(); const mm = new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), V(sx, sy, sz));
+    g.applyMatrix4(mm); g.applyMatrix4(this.m); this.b.add(g, mat);
+  }
+  rbox(mat, cx, cy, cz, w, h, d, r = 0.15, seg = 2) { this.geo(rounded(w, h, d, r, seg), mat, cx, cy, cz); }
+  solid(x1, z1, x2, z2) {
+    const a = V(x1, 0, z1).applyMatrix4(this.m), b = V(x2, 0, z2).applyMatrix4(this.m);
+    addColl(a.x, a.z, b.x, b.z);
+  }
+  pt(x, y, z) { return V(x, y, z).applyMatrix4(this.m); }
+}
+const _rb = new Map();
+export function rounded(w, h, d, r, seg = 2) {
+  const k = [w, h, d, r, seg].map(v => v.toFixed(3)).join(); if (_rb.has(k)) return _rb.get(k);
+  const g = new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001)); _rb.set(k, g); return g;
+}
+
+// ---------- wall finishes from the rooms they face
+function extFinish(x, z, nx, nz) {
+  if (nz > 0.5 && x > 18.3 && x < 29.6 && z > 52) return 'stone';          // entry/laundry front bay
+  if (nx < -0.5 && z > 49.5 && x > 29 && x < 29.6) return 'stone';
+  if (nz > 0.5 && x > 34 && z > 54) return 'extBB';                          // bedroom wing front
+  if (nz < -0.5 && z < 19 && x > 34) return 'extBB';                         // primary terrace wall
+  return 'stucco';
+}
+function faceFinish(x, z, nx, nz, y) {
+  const r = roomAt(x + nx * 0.3, z + nz * 0.3);
+  if (!r || r.outdoor) return { key: r && r.id === 'patio' && nx < 0 && x < 20 ? 'stucco' : extFinish(x, z, nx, nz), ext: true };
+  if (r.zones) for (const zn of r.zones) {
+    const q = zn.rect, px = x + nx * 0.3, pz = z + nz * 0.3;
+    if (px >= q[0] && px <= q[2] && pz >= q[1] && pz <= q[3]) {
+      if (zn.variant) return { key: zn.A, keyB: zn.B, variant: zn.variant, tile: true, room: r };
+      return { key: zn.wall, tile: true, room: r };
+    }
+  }
+  return { key: r.walls, room: r };
+}
+
+// Wall builder. Emits faces into batches[group], with variant faces into variant batches.
+export function buildWalls(B, M) {
+  const shell = B.shell;
+  for (const w of WALLS) {
+    const [x1, z1, x2, z2, h, ops] = w;
+    const alongX = (x2 - x1) >= (z2 - z1);
+    const a0 = alongX ? x1 : z1, a1 = alongX ? x2 : z2, t0 = alongX ? z1 : x1, t1 = alongX ? z2 : x1 + (x2 - x1);
+    const T0 = alongX ? z1 : x1, T1 = alongX ? z2 : x2;
+    const pieces = []; let cur = a0;
+    const sorted = [...ops].sort((p, q) => p[0] - q[0]);
+    for (const op of sorted) {
+      const [f, t, sill, head] = op;
+      if (f > cur + 1e-3) pieces.push([cur, f, 0, h]);
+      if (sill > 0) pieces.push([f, t, 0, sill, 'sill']);
+      if (head < h) pieces.push([f, t, head, h, 'head']);
+      cur = Math.max(cur, t);
+    }
+    if (a1 > cur + 1e-3) pieces.push([cur, a1, 0, h]);
+
+    for (const [pa, pb, lo, hi, kind] of pieces) {
+      const P = (a, t, y) => alongX ? V(a, y, t) : V(t, y, a);
+      // long faces with room-based finishes, split along their length
+      for (const side of [-1, 1]) {
+        const t = side < 0 ? T0 : T1;
+        const nx = alongX ? 0 : side, nz = alongX ? side : 0;
+        const runs = []; const step = 0.25;
+        for (let a = pa; a < pb - 1e-6; a += step) {
+          const b = Math.min(pb, a + step); const mid = (a + b) / 2;
+          const sx = alongX ? mid : t, sz = alongX ? t : mid;
+          const f = faceFinish(sx, sz, nx, nz, (lo + hi) / 2); const id = f.key + '|' + (f.keyB || '') + '|' + (f.variant || '');
+          if (runs.length && runs[runs.length - 1].id === id) runs[runs.length - 1].b = b; else runs.push({ a, b, id, f });
+        }
+        for (const r of runs) {
+          const p0 = side < 0 ? P(r.b, t, lo) : P(r.a, t, lo);
+          const len = r.b - r.a;
+          const u = alongX ? V(side < 0 ? -len : len, 0, 0) : V(0, 0, side < 0 ? len : -len);
+          const p0b = alongX ? p0 : (side < 0 ? P(r.a, t, lo) : P(r.b, t, lo));
+          const vv = V(0, hi - lo, 0);
+          if (r.f.variant) { quad(B[r.f.variant + 'A'], M[r.f.key], p0b, u, vv); quad(B[r.f.variant + 'B'], M[r.f.keyB], p0b, u, vv); }
+          else quad(shell, M[r.f.key] || M.paint, p0b, u, vv);
+          // baseboard: 5" flat stock on painted interior faces
+          if (lo === 0 && !r.f.ext && !r.f.tile && r.f.room && r.f.room.id !== 'garage' && hi > 1) {
+            const bt = 0.05, bh = 0.42;
+            if (alongX) box(B.trim, M.trim, r.a, 0, side < 0 ? t - bt : t, r.b, bh, side < 0 ? t : t + bt);
+            else box(B.trim, M.trim, side < 0 ? t - bt : t, 0, r.a, side < 0 ? t : t + bt, bh, r.b);
+          }
+        }
+      }
+      // end caps, top & bottom faces
+      const capMat = M.paint;
+      const xa = alongX ? pa : T0, xb = alongX ? pb : T1, za = alongX ? T0 : pa, zb = alongX ? T1 : pb;
+      box(shell, { py: lo === 0 && hi === h ? capMat : capMat, ny: lo > 0 ? capMat : null, px: alongX ? capMat : null, nx: alongX ? capMat : null, pz: alongX ? null : capMat, nz: alongX ? null : capMat }, xa, lo, za, xb, hi, zb);
+      if (lo < 1 && hi > 1.5) addColl(xa, za, xb, zb);
+    }
+    for (const op of ops) buildOpening(B, M, w, op, alongX, T0, T1);
+  }
+}
+
+function sideOutside(x, z, alongX, T0, T1) {
+  // returns -1 if the low-t side is outside, +1 if the high-t side is outside, 0 if both inside
+  const lo = alongX ? roomAt(x, T0 - 0.3) : roomAt(T0 - 0.3, z);
+  const hi = alongX ? roomAt(x, T1 + 0.3) : roomAt(T1 + 0.3, z);
+  const outLo = !lo || lo.outdoor, outHi = !hi || hi.outdoor;
+  if (outLo && !outHi) return -1; if (outHi && !outLo) return 1; if (outLo && outHi) return 2; return 0;
+}
+
+function buildOpening(B, M, w, op, alongX, T0, T1) {
+  const [f, t, sill, head, type, opts = {}] = op;
+  const mid = (f + t) / 2, tm = (T0 + T1) / 2, th = T1 - T0;
+  const P = (a, tt, y) => alongX ? [a, y, tt] : [tt, y, a];
+  const bx = (batch, mat, a1, y1, t1, a2, y2, t2) => {
+    const [X1, Y1, Z1] = P(a1, t1, y1), [X2, Y2, Z2] = P(a2, t2, y2);
+    box(batch, mat, Math.min(X1, X2), Math.min(Y1, Y2), Math.min(Z1, Z2), Math.max(X1, X2), Math.max(Y1, Y2), Math.max(Z1, Z2));
+  };
+  const cx = alongX ? mid : tm, cz = alongX ? tm : mid;
+  const outSide = sideOutside(cx, cz, alongX, T0, T1);
+  const fr = 0.12, fd = 0.18; // frame size / depth
+  const frameAndGlass = (y0, y1, a0, a1, fixedGlass = true) => {
+    bx(B.shell, M.frame, a0, y0, tm - fd / 2, a0 + fr, y1, tm + fd / 2);
+    bx(B.shell, M.frame, a1 - fr, y0, tm - fd / 2, a1, y1, tm + fd / 2);
+    bx(B.shell, M.frame, a0, y1 - fr, tm - fd / 2, a1, y1, tm + fd / 2);
+    bx(B.shell, M.frame, a0, y0, tm - fd / 2, a1, y0 + fr, tm + fd / 2);
+    if (fixedGlass) bx(B.glass, M.glass, a0 + fr, y0 + fr, tm - 0.01, a1 - fr, y1 - fr, tm + 0.01);
+  };
+  const extTrim = () => {
+    if (outSide !== -1 && outSide !== 1) return;
+    const tt = outSide < 0 ? T0 : T1, s = outSide;
+    const w0 = 0.33, d = 0.06;
+    const tA = s < 0 ? tt - d : tt, tB = s < 0 ? tt : tt + d;
+    bx(B.shell, M.trim, f - w0, sill > 0 ? sill - 0.15 : 0, tA, f, head + w0, tB);
+    bx(B.shell, M.trim, t, sill > 0 ? sill - 0.15 : 0, tA, t + w0, head + w0, tB);
+    bx(B.shell, M.trim, f - w0, head, tA, t + w0, head + w0, tB);
+    if (sill > 0) bx(B.shell, M.trim, f - w0, sill - 0.18, s < 0 ? tt - 0.16 : tt, t + w0, sill, s < 0 ? tt : tt + 0.16);
+  };
+  if (type === 'window' || type === 'window2') {
+    frameAndGlass(sill, head, f, t);
+    // grids: black windows with grids (board), 2 wide x 3 high lites per sash
+    const sashes = type === 'window2' ? 2 : 1, sw = (t - f) / sashes;
+    for (let s = 0; s < sashes; s++) {
+      const a0 = f + s * sw, a1 = a0 + sw;
+      if (s > 0) bx(B.shell, M.frame, a0 - 0.06, sill, tm - fd / 2, a0 + 0.06, head, tm + fd / 2);
+      if (head - sill > 3) { for (const k of [1, 2]) { const y = sill + (head - sill) * k / 3; bx(B.shell, M.frame, a0, y - 0.03, tm - 0.05, a1, y + 0.03, tm + 0.05); } bx(B.shell, M.frame, (a0 + a1) / 2 - 0.03, sill, tm - 0.05, (a0 + a1) / 2 + 0.03, head, tm + 0.05); }
+    }
+    extTrim();
+  } else if (type === 'slider' || type === 'slider2' || type === 'sidelite') {
+    const half = (f + t) / 2;
+    frameAndGlass(0, head, f, t, false);
+    if (type === 'sidelite') { bx(B.glass, M.glass, f + fr, fr, tm - 0.01, t - fr, head - fr, tm + 0.01); }
+    else {
+      // fixed panel on the 'f' half, operable panel slid behind it
+      bx(B.glass, M.glass, f + fr, fr, tm - 0.06, half, head - fr, tm - 0.04);
+      bx(B.shell, M.frame, half - 0.1, 0, tm - 0.1, half + 0.02, head, tm);
+      bx(B.glass, M.glass, f + fr + 0.3, fr, tm + 0.04, half - 0.2, head - fr, tm + 0.06);
+      bx(B.shell, M.frame, half - 0.32, 0, tm, half - 0.2, head, tm + 0.1);
+      const [X1, , Z1] = P(f, T0, 0), [X2, , Z2] = P(half, T1, 0); addColl(X1, Z1, X2, Z2);
+    }
+    extTrim();
+  } else if (type === 'pocket') {
+    bx(B.shell, M.frame, f, head - 0.15, tm - 0.25, t, head, tm + 0.25);
+    bx(B.shell, M.frame, t - 0.12, 0, tm - 0.25, t, head, tm + 0.25);
+    bx(B.shell, M.frame, f, 0, tm - 0.25, t, 0.03, tm + 0.25);
+  } else if (type === 'door' || type === 'frontdoor') {
+    const ext = type === 'frontdoor';
+    // casing on interior faces
+    for (const s of [-1, 1]) {
+      if (ext && s === outSide) continue;
+      const tt = s < 0 ? T0 : T1, d = 0.06, cw = 0.25;
+      const tA = s < 0 ? tt - d : tt, tB = s < 0 ? tt : tt + d;
+      bx(B.trim, M.trim, f - cw, 0, tA, f, head + cw, tB);
+      bx(B.trim, M.trim, t, 0, tA, t + cw, head + cw, tB);
+      bx(B.trim, M.trim, f - cw, head, tA, t + cw, head + cw, tB);
+    }
+    if (ext) extTrim();
+    // jamb lining
+    bx(B.trim, M.trim, f, head - 0.02, T0, t, head, T1);
+    // slab open 90 deg into the swing side, hinged at 'a' (f) or 'b' (t)
+    const hingeA = (opts.hinge || 'a') === 'a', s = opts.swing || 1;
+    const ha = hingeA ? f + 0.08 : t - 0.08; const w0 = (t - f) - 0.1; const thk = ext ? 0.18 : 0.13;
+    const tStart = s > 0 ? T1 : T0;
+    const a1 = hingeA ? ha : ha - thk, a2 = hingeA ? ha + thk : ha;
+    const tt1 = s > 0 ? tStart : tStart - w0, tt2 = s > 0 ? tStart + w0 : tStart;
+    const slabMat = ext ? M.frontDoor : M.trim;
+    // slab lies perpendicular to the wall: its long dimension runs along t
+    const [X1, Y1, Z1] = P(a1, tt1, 0.04), [X2, Y2, Z2] = P(a2, tt2, head - 0.05);
+    box(B.shell, slabMat, Math.min(X1, X2), Y1, Math.min(Z1, Z2), Math.max(X1, X2), Y2, Math.max(Z1, Z2));
+    if (!ext) { // two-panel shaker detail on both faces
+      for (const fs of [-1, 1]) {
+        const aa = fs < 0 ? a1 - 0.02 : a2, ab = fs < 0 ? a1 : a2 + 0.02;
+        for (const [y0, y1] of [[0.6, 3.6], [4.2, 7.3]]) {
+          const [p1x, , p1z] = P(aa, Math.min(tt1, tt2) + 0.38, 0), [p2x, , p2z] = P(ab, Math.max(tt1, tt2) - 0.38, 0);
+          box(B.shell, M.trim, Math.min(p1x, p2x), y0, Math.min(p1z, p2z), Math.max(p1x, p2x), y1, Math.max(p1z, p2z));
+        }
+      }
+    } else { // vertical planks + long pull
+      const [p1x, , p1z] = P(s > 0 ? a1 - 0.03 : a2, s > 0 ? tt2 - 0.5 : tt1 + 0.5, 0);
+      box(B.shell, M.black, p1x - 0.03, 2.5, p1z - 0.03, p1x + 0.03, 5.5, p1z + 0.03);
+    }
+    // lever
+    const [lx, , lz] = P(hingeA ? a2 + 0.04 : a1 - 0.04, s > 0 ? tt2 - 0.25 : tt1 + 0.25, 0);
+    box(B.shell, ext ? M.black : M.black, lx - 0.04, 3.2, lz - 0.2, lx + 0.04, 3.28, lz + 0.2);
+    const [cx1, , cz1] = P(a1 - 0.05, tt1, 0), [cx2, , cz2] = P(a2 + 0.05, tt2, 0); addColl(cx1, cz1, cx2, cz2);
+    if (ext) { // threshold + exterior light sconces
+      bx(B.shell, M.black, f, 0, T0, t, 0.04, T1);
+    }
+  } else if (type === 'barn') {
+    // white oak plank barn door slid open on the bath side (x+), rail above
+    const xs = T1 + 0.08;
+    box(B.shell, M.black, xs - 0.03, 8.1, 25.5, xs + 0.06, 8.22, 31.4);
+    box(B.shell, M.oak, xs, 0.05, 25.6, xs + 0.15, 8.1, 28.6);
+    for (let k = 0; k < 6; k++) box(B.shell, M.walnut, xs + 0.15, 0.05, 25.6 + k * 0.5 - 0.01, xs + 0.155, 8.1, 25.6 + k * 0.5 + 0.01);
+    box(B.shell, M.black, xs + 0.15, 3.0, 28.2, xs + 0.22, 5.0, 28.28);
+    for (const [y0, y1] of [[0, 0]]) void y0;
+    // casing
+    for (const s of [-1, 1]) { const tt = s < 0 ? T0 : T1; const tA = s < 0 ? tt - 0.06 : tt, tB = s < 0 ? tt : tt + 0.06; box(B.trim, M.trim, tA, 0, f - 0.25, tB, head + 0.25, f); box(B.trim, M.trim, tA, 0, t, tB, head + 0.25, t + 0.25); box(B.trim, M.trim, tA, head, f - 0.25, tB, head + 0.25, t + 0.25); }
+    addColl(xs, 25.6, xs + 0.15, 28.6);
+  } else if (type === 'garage') {
+    // shaker style garage door with windows above (closed)
+    const tt = tm + 0.05;
+    bx(B.shell, M.garageDoor, f, 0, tt, t, head, tt + 0.15);
+    const cols = 4, rows = 4, pw = (t - f) / cols, ph = head / rows;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const a0 = f + c * pw + 0.25, a1 = a0 + pw - 0.5, y0 = r * ph + 0.25, y1 = y0 + ph - 0.5;
+      if (r === rows - 1) { bx(B.shell, M.applianceGlass, a0, y0, tt + 0.15, a1, y1, tt + 0.17); }
+      else { bx(B.shell, M.garageDoor, a0, y0, tt + 0.15, a1, y1, tt + 0.2); for (let k = 1; k < 4; k++) bx(B.shell, M.garageDoor, a0 + (a1 - a0) * k / 4 - 0.02, y0, tt + 0.2, a0 + (a1 - a0) * k / 4 + 0.02, y1, tt + 0.22); }
+    }
+    extTrim();
+    const [X1, , Z1] = P(f, T0, 0), [X2, , Z2] = P(t, T1, 0); addColl(X1, Z1, X2, Z2);
+  }
+}
+
+// ---------- floors, ceilings, cans
+export function buildFloorsCeilings(B, M) {
+  for (const r of ROOMS) {
+    for (const q of r.rects) {
+      const [x1, z1, x2, z2] = q;
+      let fm = M[r.floor];
+      if (r.floor === 'b2floor') { quad(B.b2A, M.b2floorA, V(x1, 0.005, z2), V(x2 - x1, 0, 0), V(0, 0, z1 - z2)); quad(B.b2B, M.b2floorB, V(x1, 0.005, z2), V(x2 - x1, 0, 0), V(0, 0, z1 - z2)); }
+      else quad(B.shell, fm, V(x1, r.id === 'deck' ? -0.3 : 0.005, z2), V(x2 - x1, 0, 0), V(0, 0, z1 - z2));
+      if (r.clg > 0) {
+        const cm = r.outdoor ? M.soffit : M.ceiling;
+        if (r.id === 'gallery') { // skylight well
+          const [sx1, sz1, sx2, sz2] = SKYLIGHT;
+          if (q[0] < sx1 && q[2] > sx2 && q[1] < sz1 && q[3] > sz2) {
+            const y = r.clg;
+            quad(B.ceil, cm, V(x1, y, z1), V(x2 - x1, 0, 0), V(0, 0, sz1 - z1));
+            quad(B.ceil, cm, V(x1, y, sz2), V(x2 - x1, 0, 0), V(0, 0, z2 - sz2));
+            quad(B.ceil, cm, V(x1, y, sz1), V(sx1 - x1, 0, 0), V(0, 0, sz2 - sz1));
+            quad(B.ceil, cm, V(sx2, y, sz1), V(x2 - sx2, 0, 0), V(0, 0, sz2 - sz1));
+            box(B.ceil, { px: M.paint, nx: M.paint, pz: M.paint, nz: M.paint }, sx1, y, sz1, sx2, y + 1.5, sz2, 'pxnxpznz');
+            quad(B.ceil, M.paint, V(sx1, y, sz1), V(0, 0, sz2 - sz1), V(0, 1.5, 0));
+            quad(B.ceil, M.paint, V(sx2, y, sz2), V(0, 0, sz1 - sz2), V(0, 1.5, 0));
+            quad(B.ceil, M.paint, V(sx2, y, sz1), V(sx1 - sx2, 0, 0), V(0, 1.5, 0));
+            quad(B.ceil, M.paint, V(sx1, y, sz2), V(sx2 - sx1, 0, 0), V(0, 1.5, 0));
+            quad(B.ceil, M.skylight, V(sx1, y + 1.5, sz1), V(sx2 - sx1, 0, 0), V(0, 0, sz2 - sz1));
+            continue;
+          }
+        }
+        quad(B.ceil, cm, V(x1, r.clg, z1), V(x2 - x1, 0, 0), V(0, 0, z2 - z1));
+      }
+    }
+    // recessed cans on a ~5' grid inside each rect
+    if (r.outdoor || r.id === 'garage' || r.clg === 0) continue;
+    const can = new THREE.CylinderGeometry(0.22, 0.22, 0.03, 16);
+    for (const q of r.rects) {
+      const w = q[2] - q[0], d = q[3] - q[1]; if (w < 3 || d < 3) continue;
+      const nx = Math.max(1, Math.round(w / 6)), nz = Math.max(1, Math.round(d / 6));
+      for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
+        const x = q[0] + w * (i + 0.5) / nx, z = q[1] + d * (k + 0.5) / nz;
+        if (r.id === 'gallery' && x > SKYLIGHT[0] - 0.5 && x < SKYLIGHT[2] + 0.5 && z > SKYLIGHT[1] - 0.5 && z < SKYLIGHT[3] + 0.5) continue;
+        const g = can.clone(); g.translate(x, r.clg - 0.016, z); B.ceil.add(g, M.can);
+      }
+    }
+  }
+  // slab edge / foundation
+  for (const [x1, z1, x2, z2] of FOOTPRINT) box(B.shell, M.foundation, x1, -0.6, z1, x2, 0, z2, 'py');
+}
+
+// ---------- roof
+function hipRoof(B, M, x1, z1, x2, z2, e, pitch) {
+  const w = x2 - x1, d = z2 - z1;
+  const along = w >= d; const run = (along ? d : w) / 2; const top = e + run * pitch;
+  const R = (a, b, c, ua, ub, uc) => tri(B.roof, M.roof, a, b, c, ua, ub, uc);
+  const slope = Math.sqrt(1 + pitch * pitch);
+  if (along) {
+    const r1 = V(x1 + run, top, (z1 + z2) / 2), r2 = V(x2 - run, top, (z1 + z2) / 2);
+    const A = V(x1, e, z2), Bq = V(x2, e, z2), C = V(x2, e, z1), D = V(x1, e, z1);
+    const sv = run * slope;
+    // south face
+    R(A, Bq, r2, [x1, 0], [x2, 0], [x2 - run, sv]); R(A, r2, r1, [x1, 0], [x2 - run, sv], [x1 + run, sv]);
+    // north face
+    R(C, D, r1, [-x2, 0], [-x1, 0], [-(x1 + run), sv]); R(C, r1, r2, [-x2, 0], [-(x1 + run), sv], [-(x2 - run), sv]);
+    // hips
+    R(D, A, r1, [z1, 0], [z2, 0], [(z1 + z2) / 2, sv]); R(Bq, C, r2, [-z2, 0], [-z1, 0], [-(z1 + z2) / 2, sv]);
+  } else {
+    const r1 = V((x1 + x2) / 2, top, z1 + run), r2 = V((x1 + x2) / 2, top, z2 - run);
+    const A = V(x1, e, z2), Bq = V(x2, e, z2), C = V(x2, e, z1), D = V(x1, e, z1);
+    const sv = run * slope;
+    R(Bq, C, r1, [z2, 0], [z1, 0], [z1 + run, sv]); R(Bq, r1, r2, [z2, 0], [z1 + run, sv], [z2 - run, sv]);
+    R(D, A, r2, [-z1, 0], [-z2, 0], [-(z2 - run), sv]); R(D, r2, r1, [-z1, 0], [-(z2 - run), sv], [-(z1 + run), sv]);
+    R(A, Bq, r2, [x1, 0], [x2, 0], [(x1 + x2) / 2, sv]); R(C, D, r1, [-x2, 0], [-x1, 0], [-(x1 + x2) / 2, sv]);
+  }
+  // fascia + soffit
+  const fh = 0.55, ft = 0.12;
+  box(B.roof, M.fascia, x1 - ft, e - fh, z1 - ft, x2 + ft, e, z1);
+  box(B.roof, M.fascia, x1 - ft, e - fh, z2, x2 + ft, e, z2 + ft);
+  box(B.roof, M.fascia, x1 - ft, e - fh, z1, x1, e, z2);
+  box(B.roof, M.fascia, x2, e - fh, z1, x2 + ft, e, z2);
+  quad(B.roof, M.soffit, V(x1, e - fh, z1), V(x2 - x1, 0, 0), V(0, 0, z2 - z1));
+}
+export function buildRoof(B, M) {
+  hipRoof(B, M, -1.3, -1.3, 35.6, 28.6, 11.7, 0.36);
+  hipRoof(B, M, -1.3, 28.3, 34.4, 54.3, 10.2, 0.36);
+  hipRoof(B, M, 33.7, 24.4, 66.1, 56.6, 9.7, 0.36);
+  hipRoof(B, M, 33.4, 17.2, 51.2, 33.0, 9.7, 0.36);
+  // patio post + beams (stucco)
+  box(B.shell, M.stucco, 33.9, 0, 0, 34.5, 11.7, 0.6);
+  box(B.shell, M.stucco, 16.0, 10.2, 0, 34.5, 11.7, 0.5);
+  box(B.shell, M.stucco, 33.9, 10.2, 0, 34.5, 11.7, 9.3);
+  box(B.shell, M.stucco, 15.6, 0, 0, 16.0, 11.7, 0.47);
+  addColl(33.9, 0, 34.5, 0.6);
+  // porch post
+  box(B.shell, M.stone, 34.6 - 0.01, 0, 54.4, 34.6 + 0.01, 0.01, 54.5);
+}
+
+// ---------- site
+export function buildSite(B, M) {
+  const g = (mat, x1, z1, x2, z2, y) => quad(B.site, mat, V(x1, y, z2), V(x2 - x1, 0, 0), V(0, 0, z1 - z2));
+  g(M.grass, -120, -120, 190, 98, -0.6);
+  g(M.concrete, -0.5, 48.2, 18.9, 88, -0.58);                 // driveway
+  g(M.concrete, -30, 88, 120, 93, -0.58);                    // sidewalk
+  g(M.asphalt, -120, 94, 190, 130, -0.62);                   // street
+  box(B.site, M.concrete, -120, -0.62, 93, 190, -0.45, 94);  // curb
+  // front walk pavers from porch to sidewalk
+  for (let z = 55.5; z < 88; z += 2.6) box(B.site, M.paver, 30.0, -0.6, z, 33.6, -0.52, z + 2.1);
+  // planting beds along the front
+  g(M.gravel, 18.9, 53.0, 29.3, 58, -0.585); g(M.mulch, 34.6, 55.3, 65, 59.5, -0.585); g(M.gravel, 64.8, 22, 69, 59.5, -0.585);
+  // backyard: fence
+  const fence = (x1, z1, x2, z2) => {
+    const alongX = Math.abs(x2 - x1) > Math.abs(z2 - z1);
+    for (let k = 0; k < 6; k++) { const y = -0.4 + k * 1.0; if (alongX) box(B.site, M.fence, x1, y, z1 - 0.05, x2, y + 0.8, z1 + 0.05); else box(B.site, M.fence, x1 - 0.05, y, z1, x1 + 0.05, y + 0.8, z2); }
+    const len = alongX ? x2 - x1 : z2 - z1; for (let a = 0; a <= len; a += 8) { if (alongX) box(B.site, M.darkWood, x1 + a - 0.2, -0.6, z1 - 0.2, x1 + a + 0.2, 5.6, z1 + 0.2); else box(B.site, M.darkWood, x1 - 0.2, -0.6, z1 + a - 0.2, x1 + 0.2, 5.6, z1 + a + 0.2); }
+  };
+  fence(-14, -38, 80, -38); fence(-14, -38, -14, 30); fence(80, -38, 80, 30);
+  addColl(-14.2, -38.2, 80.2, -37.8); addColl(-14.2, -38, -13.8, 30); addColl(79.8, -38, 80.2, 30);
+  // pool-free backyard terrace pavers off the patio
+  g(M.paver, 16, -12, 34.5, 0, -0.57);
+}
