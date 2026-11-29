@@ -1,0 +1,43 @@
+# CLAUDE.md
+
+Instructions for Claude (or any AI coding assistant) working in this repository.
+
+## What this repo is
+
+A collection of interactive 3D house walkthroughs, published as a static site with GitHub Pages. There is no build step: whatever is committed to `main` is what gets served.
+
+- Live site: https://dmolloy98-stack-stack.github.io/3D_House_Renderings/
+- Pages source: branch `main`, folder `/ (root)`
+- The repository is **public**, so everything committed here is publicly readable.
+
+## Layout
+
+```
+index.html            home page that lists every project
+README.md             overview and proprietary notice
+CLAUDE.md             this file
+<project-name>/       one folder per project, each with its own index.html
+```
+
+Current projects: `avenida-residence/`.
+
+## Adding a new project
+
+1. Create a lowercase, hyphenated folder, for example `new-project-name/`.
+2. Put the project's `index.html` and every file it needs inside that folder.
+3. Add a card for it in the root `index.html` (a comment marks where).
+4. Commit to `main`, push, then open the live links and confirm they load before telling the user they work.
+
+## Rules
+
+- Keep each project self-contained. Use relative paths (`./app.js`), never absolute ones like `/app.js`, so projects work from their subfolder.
+- Libraries load from public CDNs (jsDelivr, Google Fonts). Don't depend on anything that only exists inside Claude or on the user's computer.
+- Don't rename or move a project folder without asking: it breaks any link the user has already shared.
+- Don't add sensitive details (access codes, personal data, private contact info) to any file. The user decides what appears in each rendering.
+- Don't add information about who designed a project or where it came from. The README intentionally leaves that out.
+- Keep the proprietary notice in `README.md`. Don't remove or weaken it.
+- The user isn't a GitHub expert. Explain changes in plain language and do the Git steps for them.
+
+## Commits
+
+Use short, descriptive commit messages in plain English, for example "Add Maple Street walkthrough".

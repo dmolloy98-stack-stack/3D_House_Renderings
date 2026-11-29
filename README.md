@@ -1,10 +1,14 @@
 # 3D House Renderings
 
-Interactive 3D walkthroughs, published with GitHub Pages.
+Interactive 3D walkthroughs of residential design concepts, published with GitHub Pages.
 
-Live site: https://dmolloy98-stack-stack.github.io/3D_House_Renderings/
+**View the site:** https://dmolloy98-stack-stack.github.io/3D_House_Renderings/
 
-## Layout
+## About
+
+Each project is a browser-based 3D model you can explore on a laptop, tablet or phone. Walk through the rooms, switch to a dollhouse view, change the time of day, and compare design options where a project offers them. Nothing needs to be installed and no account is required to view a project.
+
+## Repository layout
 
 Each project lives in its own folder with an `index.html` inside it:
 
@@ -18,7 +22,18 @@ avenida-residence/      <- one project
 ## Adding a new project
 
 1. Create a new folder, for example `new-project-name/`, and put the project's `index.html` and its other files inside.
-2. Add a card for it in the root `index.html` (there's a comment showing where).
+2. Add a card for it in the root `index.html` (a comment shows where).
 3. Commit to `main`. The site updates in a minute or two.
 
-Projects load their libraries from public CDNs, so keep each project self-contained within its own folder and use relative file paths.
+Keep each project self-contained within its own folder and use relative file paths. Libraries load from public CDNs.
+
+## Notice: proprietary materials
+
+All content in this repository, including renderings, 3D models, floor plans, layouts, finishes, selections, images, text and related materials, is proprietary and is the property of its respective owners. All rights are reserved.
+
+- This material is provided for viewing and reference only. No license or other right is granted to copy, reproduce, download, redistribute, publish, modify, create derivative works from, or use it for any commercial purpose without the prior written permission of the rightful owner.
+- Being publicly visible does not mean the material is free to use. Names, brands, products and trademarks referenced belong to their respective owners.
+- Renderings are conceptual and for illustration only. They are not construction documents, and dimensions, finishes, products and layouts are subject to change. Do not use them for permitting, pricing or construction.
+- Everything is provided "as is," without warranties of any kind, express or implied.
+
+If you believe any material here is shown in error or should be removed, please contact the repository owner.
