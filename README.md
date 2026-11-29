@@ -7,6 +7,7 @@ Interactive 3D walkthroughs of residential design concepts, published with GitHu
 ## Direct links
 
 - **Avenida San Carlos Walkthrough:** https://dmolloy98-stack-stack.github.io/3D_House_Renderings/avenida-san-carlos-walkthrough/
+- **Avenida San Carlos Photo Tour:** https://dmolloy98-stack-stack.github.io/3D_House_Renderings/avenida-san-carlos-walkthrough/higgsfield/
 
 Each walkthrough has a **Share link** button in its top-right controls, and the site home page has a **Copy link** button next to each project. Both make it easy to send a link by text.
 
@@ -23,6 +24,8 @@ index.html              <- home page listing every project
 avenida-san-carlos-walkthrough/   <- one project
   index.html
   app.js, plan.js, build.js, furnish.js, tex.js
+  higgsfield/                     <- photo tour of the same house (its own link)
+    index.html, spots/, rooms/, clips/
 ```
 
 ## Adding a new project

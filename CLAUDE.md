@@ -19,7 +19,7 @@ CLAUDE.md             this file
 <project-name>/       one folder per project, each with its own index.html
 ```
 
-Current projects: `avenida-san-carlos-walkthrough/`. It was renamed twice at the user's request (`avenida-residence/` is gone; `avenida-san-carlos-residence/` is kept only as a tiny redirect page so already-shared links still work, so leave it in place).
+Current projects: `avenida-san-carlos-walkthrough/`, which also holds `higgsfield/`, a separate click-to-move photo tour of the same house with its own link (the user chose this folder name; keep it). The tour is plain HTML with images in `spots/` and `rooms/` and 10-second walking clips in `clips/` (`fN` forward, `rN` reverse). It was renamed twice at the user's request (`avenida-residence/` is gone; `avenida-san-carlos-residence/` is kept only as a tiny redirect page so already-shared links still work, so leave it in place).
 
 ## Adding a new project
 
