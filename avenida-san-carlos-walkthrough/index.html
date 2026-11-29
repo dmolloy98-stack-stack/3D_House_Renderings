@@ -1,0 +1,218 @@
+<!doctype html><html lang="en"><head><meta charset=utf8><title>Avenida San Carlos Walkthrough</title><meta name="description" content="Explore the home in 3D. Walk through every room or switch to dollhouse view."><meta property="og:type" content="website"><meta property="og:site_name" content="3D House Renderings"><meta property="og:title" content="Avenida San Carlos Walkthrough"><meta property="og:description" content="Explore the home in 3D. Walk through every room or switch to dollhouse view."><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Avenida San Carlos Walkthrough"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&family=Architects+Daughter&display=swap">
+<style>
+/* Layout: full-bleed 3D view; drafting-sheet panels pinned to the corners like a title block */
+:root {
+  --bg: #e8e4dc;
+  --panel: rgba(248, 246, 241, 0.9);
+  --panel-solid: #f8f6f1;
+  --ink: #26241f;
+  --muted: #6e6a61;
+  --line: rgba(38, 36, 31, 0.16);
+  --accent: #a87d3a;          /* brass */
+  --accent-ink: #ffffff;
+  --map-room: #f1ede5;
+  --map-out: #dfe4d6;
+  --map-hi: rgba(168, 125, 58, 0.28);
+  --map-wall: #2b2925;
+  --map-label: #6e6a61;
+  --shadow: 0 10px 30px rgba(30, 26, 20, 0.16);
+  --f-ui: "Jost", "Futura", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --f-hand: "Architects Daughter", "Comic Sans MS", cursive;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #171614; --panel: rgba(28, 27, 24, 0.88); --panel-solid: #1c1b18; --ink: #efebe3; --muted: #aaa49a; --line: rgba(239, 235, 227, 0.16);
+  --accent: #d2a75e; --accent-ink: #1c1b18; --map-room: #2b2925; --map-out: #253025; --map-hi: rgba(210, 167, 94, 0.3); --map-wall: #e9e4da; --map-label: #b4ad9f;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.45); color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #171614; --panel: rgba(28, 27, 24, 0.88); --panel-solid: #1c1b18; --ink: #efebe3; --muted: #aaa49a; --line: rgba(239, 235, 227, 0.16);
+  --accent: #d2a75e; --accent-ink: #1c1b18; --map-room: #2b2925; --map-out: #253025; --map-hi: rgba(210, 167, 94, 0.3); --map-wall: #e9e4da; --map-label: #b4ad9f;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.45); color-scheme: dark; }
+html, body { height: 100%; overflow: hidden; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-ui); font-size: 14px; -webkit-tap-highlight-color: transparent; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+.ui { position: fixed; z-index: 5; }
+.panel { background: var(--panel); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: 4px; }
+.eyebrow { font-size: 10.5px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+
+/* title block (top-left) */
+#hud { top: calc(env(safe-area-inset-top, 0px) + 12px); left: max(12px, env(safe-area-inset-left, 0px)); width: min(320px, calc(100vw - 24px - 168px)); padding: 12px 14px 12px; display: grid; gap: 4px; }
+#hud .row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+#roomName { font-size: clamp(19px, 2.2vw, 24px); font-weight: 400; letter-spacing: 0.01em; line-height: 1.15; text-wrap: balance; }
+#roomMeta { font-family: var(--f-hand); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#roomNotes { list-style: none; margin: 6px 0 0; padding: 8px 0 0; border-top: 1px solid var(--line); display: grid; gap: 4px; font-size: 12.5px; line-height: 1.35; color: var(--ink); }
+#roomNotes li { padding-left: 12px; position: relative; }
+#roomNotes li::before { content: ""; position: absolute; left: 0; top: 0.6em; width: 5px; height: 1px; background: var(--accent); }
+#hud.collapsed #roomNotes { display: none; }
+#notesToggle { appearance: none; border: 0; background: none; color: var(--muted); font: 500 10.5px var(--f-ui); letter-spacing: 0.18em; text-transform: uppercase; cursor: pointer; padding: 4px 0; }
+#notesToggle:hover { color: var(--ink); }
+
+/* toolbar (top-right) */
+#tools { top: calc(env(safe-area-inset-top, 0px) + 12px); right: max(12px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.seg { display: inline-flex; padding: 3px; gap: 2px; }
+.seg button, .btn { appearance: none; border: 0; background: transparent; color: var(--ink); font: 500 12px var(--f-ui); letter-spacing: 0.08em; text-transform: uppercase; padding: 8px 11px; border-radius: 3px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; }
+.seg button:hover, .btn:hover { background: var(--line); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--panel-solid); }
+.seg button svg, .btn svg { width: 16px; height: 16px; flex: none; }
+.btnrow { display: flex; gap: 8px; }
+.btn[aria-expanded="true"] { background: var(--ink); color: var(--panel-solid); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* drop-down panels */
+.drop { top: calc(env(safe-area-inset-top, 0px) + 132px); right: max(12px, env(safe-area-inset-right, 0px)); width: min(280px, calc(100vw - 24px)); padding: 12px; max-height: calc(100% - 210px - env(safe-area-inset-top, 0px)); overflow-y: auto; }
+#roomList { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+#roomList button { width: 100%; text-align: left; appearance: none; border: 1px solid var(--line); background: transparent; color: var(--ink); font: 400 13px var(--f-ui); padding: 8px 9px; border-radius: 3px; cursor: pointer; }
+#roomList button:hover { border-color: var(--ink); }
+#roomList button[aria-current="true"] { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.opt { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); }
+.opt:first-of-type { border-top: 0; padding-top: 4px; }
+.opt .seg { padding: 0; border: 1px solid var(--line); border-radius: 4px; width: 100%; }
+.opt .seg button { flex: 1; justify-content: center; text-transform: none; letter-spacing: 0.01em; font-size: 12.5px; padding: 7px 6px; }
+.opt p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
+.opt h3 { margin: 0; font: 500 13px var(--f-ui); }
+
+/* plan map (bottom-left) */
+#mapPanel { left: max(12px, env(safe-area-inset-left, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); width: min(300px, calc(100vw - 24px)); padding: 10px 10px 8px; }
+#mapPanel .row { display: flex; justify-content: space-between; align-items: baseline; padding: 0 2px 6px; }
+#map { display: block; width: 100%; aspect-ratio: 70 / 61; cursor: crosshair; max-width: 100%; }
+#mapPanel .north { font-family: var(--f-hand); font-size: 12px; color: var(--muted); }
+
+#hint { left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); padding: 9px 14px; font-size: 12.5px; color: var(--ink); white-space: nowrap; transition: opacity .6s; max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis; }
+#hint.gone { opacity: 0; pointer-events: none; }
+
+/* joystick */
+#joy { left: max(22px, calc(env(safe-area-inset-left, 0px) + 22px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 70px); width: 120px; height: 120px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.7); background: rgba(20, 18, 15, 0.22); touch-action: none; }
+#joy .knob { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; border-radius: 50%; transform: translate(-50%, -50%); background: rgba(255,255,255,0.85); box-shadow: 0 2px 10px rgba(0,0,0,0.3); }
+
+/* loading */
+#loading { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: var(--bg); transition: opacity .6s; }
+#loading.done { opacity: 0; pointer-events: none; }
+#loading .card { text-align: center; display: grid; gap: 10px; padding: 24px; }
+#loading .title { font-size: 26px; font-weight: 300; letter-spacing: 0.16em; text-transform: uppercase; }
+#loadMsg { font-family: var(--f-hand); color: var(--muted); font-size: 15px; }
+#loading .bar { width: 180px; height: 1px; background: var(--line); margin: 6px auto 0; overflow: hidden; }
+#loading .bar::after { content: ""; display: block; width: 40%; height: 100%; background: var(--accent); animation: slide 1.2s ease-in-out infinite; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+@media (prefers-reduced-motion: reduce) { #loading .bar::after { animation: none; width: 100%; } }
+
+@media (max-width: 640px) {
+  #hud { width: calc(100vw - 24px - 132px); padding: 10px 12px; }
+  .seg button, .btn { padding: 7px 8px; font-size: 11px; }
+  .lbl { display: none; }
+  .drop { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); max-height: 58%; }
+  #mapPanel { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); }
+  #hint { bottom: calc(env(safe-area-inset-bottom, 0px) + 200px); font-size: 12px; }
+}
+</style>
+
+<canvas id="view" tabindex="0" aria-label="3D walkthrough of 200 Avenida San Carlos"></canvas>
+
+<section id="hud" class="ui panel" aria-live="polite">
+  <div class="row"><span class="eyebrow">Avenida Residence</span><button id="notesToggle" type="button" aria-expanded="true">Finishes</button></div>
+  <div id="roomName">Front Yard</div>
+  <div id="roomMeta">200 Avenida San Carlos · San Clemente, CA</div>
+  <ul id="roomNotes"></ul>
+</section>
+
+<nav id="tools" class="ui" aria-label="View controls">
+  <div class="seg panel" role="group" aria-label="View">
+    <button type="button" data-mode="walk" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v6m0 0-3 7m3-7 3 7M7 10l5-2 5 2"/></svg><span class="lbl">Walk</span></button>
+    <button type="button" data-mode="doll" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 9l9-5 9 5v9l-9 4-9-4z"/><path d="M3 9l9 4 9-4M12 13v9"/></svg><span class="lbl">Dollhouse</span></button>
+  </div>
+  <div class="seg panel" role="group" aria-label="Time of day">
+    <button type="button" data-tod="day" aria-pressed="true" title="Day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span class="lbl">Day</span></button>
+    <button type="button" data-tod="dusk" aria-pressed="false" title="Golden hour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 16a5 5 0 0 1 10 0M2 16h20M5 20h14M12 4v3M4.9 8.9l1.4 1.4M19.1 8.9l-1.4 1.4"/></svg><span class="lbl">Dusk</span></button>
+    <button type="button" data-tod="night" aria-pressed="false" title="Night"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span class="lbl">Night</span></button>
+  </div>
+  <div class="btnrow">
+    <button type="button" class="btn panel" aria-controls="roomsPanel" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Rooms</button>
+    <button type="button" class="btn panel" aria-controls="mapPanel" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span class="lbl">Plan</span></button>
+    <button type="button" class="btn panel" aria-controls="optPanel" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="lbl">Options</span></button>
+  </div>
+  <button type="button" class="btn panel" id="shareBtn" data-label="Share link" title="Share or copy the link to this walkthrough"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 15V4M8 8l4-4 4 4M5 12v7h14v-7"/></svg><span id="shareLbl">Share link</span></button>
+</nav>
+
+<section id="roomsPanel" class="ui panel drop" hidden aria-label="Go to a room">
+  <span class="eyebrow">Go to</span>
+  <ul id="roomList"></ul>
+</section>
+
+<section id="optPanel" class="ui panel drop" hidden aria-label="Design options">
+  <div class="opt">
+    <h3>Bath 2 board</h3>
+    <div class="seg" role="group" aria-label="Bath 2 board">
+      <button type="button" data-opt="b2" data-val="A">A · Felted Wool &amp; zellige</button>
+      <button type="button" data-opt="b2" data-val="B">B · Foggy Day &amp; Citrine</button>
+    </div>
+    <p>The presentation shows two Bath 2 boards. Switch between them in place.</p>
+  </div>
+  <div class="opt">
+    <h3>Primary shower walls</h3>
+    <div class="seg" role="group" aria-label="Primary shower walls">
+      <button type="button" data-opt="shower" data-val="A">Slab</button>
+      <button type="button" data-opt="shower" data-val="B">Zellige 2x6 (optional)</button>
+    </div>
+  </div>
+  <div class="opt">
+    <h3>Contact shadows</h3>
+    <div class="seg" role="group" aria-label="Contact shadows">
+      <button type="button" data-opt="ao" data-val="true">On</button>
+      <button type="button" data-opt="ao" data-val="false">Off (faster)</button>
+    </div>
+    <p>Soft shading where furniture meets floors and walls. Turn off if a phone runs slowly.</p>
+  </div>
+  <div class="opt">
+    <h3>Staging</h3>
+    <div class="seg" role="group" aria-label="Staging">
+      <button type="button" data-opt="furn" data-val="true">Furnished</button>
+      <button type="button" data-opt="furn" data-val="false">Built-ins only</button>
+    </div>
+  </div>
+  <div class="opt">
+    <p>Keys: <b>V</b> switches view, <b>M</b> shows the plan, <b>Shift</b> walks faster, <b>Q</b>/<b>E</b> turn.</p>
+  </div>
+</section>
+
+<section id="mapPanel" class="ui panel" aria-label="Floor plan">
+  <div class="row"><span class="eyebrow">Floor plan</span><span class="north">N ↑ · tap to go</span></div>
+  <canvas id="map" aria-label="Floor plan, click a spot to walk there"></canvas>
+</section>
+
+<div id="hint" class="ui panel">Drag to look · WASD or arrows to move</div>
+<div id="joy" class="ui" hidden><div class="knob"></div></div>
+
+<div id="loading"><div class="card"><div class="title">Avenida Residence</div><div id="loadMsg">Laying out the plan</div><div class="bar"></div></div></div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+  "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+  "postprocessing": "https://cdn.jsdelivr.net/npm/postprocessing@6.36.4/build/index.js",
+  "n8ao": "https://cdn.jsdelivr.net/npm/n8ao@1.9.4/dist/N8AO.js"
+} }
+</script>
+<script>
+/* Share button: opens the phone's share sheet (text message, etc.); on a computer it copies the link. */
+(function () {
+  var b = document.getElementById('shareBtn'), l = document.getElementById('shareLbl');
+  if (!b || !l) return;
+  function flash(t) { l.textContent = t; setTimeout(function () { l.textContent = b.getAttribute('data-label'); }, 1800); }
+  b.addEventListener('click', function () {
+    var url = location.origin + location.pathname;
+    var touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+    if (navigator.share && touch) { navigator.share({ title: document.title, url: url }).catch(function () {}); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () { flash('Link copied'); }, function () { window.prompt('Copy this link:', url); });
+      return;
+    }
+    window.prompt('Copy this link:', url);
+  });
+})();
+</script>
+<script type="module" src="app.js"></script>
+
+</body></html>

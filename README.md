@@ -6,7 +6,7 @@ Interactive 3D walkthroughs of residential design concepts, published with GitHu
 
 ## Direct links
 
-- **Avenida San Carlos Residence:** https://dmolloy98-stack-stack.github.io/3D_House_Renderings/avenida-san-carlos-residence/
+- **Avenida San Carlos Walkthrough:** https://dmolloy98-stack-stack.github.io/3D_House_Renderings/avenida-san-carlos-walkthrough/
 
 Each walkthrough has a **Share link** button in its top-right controls, and the site home page has a **Copy link** button next to each project. Both make it easy to send a link by text.
 
@@ -20,7 +20,7 @@ Each project lives in its own folder with an `index.html` inside it:
 
 ```
 index.html              <- home page listing every project
-avenida-san-carlos-residence/   <- one project
+avenida-san-carlos-walkthrough/   <- one project
   index.html
   app.js, plan.js, build.js, furnish.js, tex.js
 ```
