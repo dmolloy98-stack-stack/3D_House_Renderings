@@ -133,6 +133,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     <button type="button" class="btn panel" aria-controls="mapPanel" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span class="lbl">Plan</span></button>
     <button type="button" class="btn panel" aria-controls="optPanel" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="lbl">Options</span></button>
   </div>
+  <button type="button" class="btn panel" id="shareBtn" data-label="Share link" title="Share or copy the link to this walkthrough"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 15V4M8 8l4-4 4 4M5 12v7h14v-7"/></svg><span id="shareLbl">Share link</span></button>
 </nav>
 
 <section id="roomsPanel" class="ui panel drop" hidden aria-label="Go to a room">
@@ -194,6 +195,24 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   "postprocessing": "https://cdn.jsdelivr.net/npm/postprocessing@6.36.4/build/index.js",
   "n8ao": "https://cdn.jsdelivr.net/npm/n8ao@1.9.4/dist/N8AO.js"
 } }
+</script>
+<script>
+/* Share button: opens the phone's share sheet (text message, etc.); on a computer it copies the link. */
+(function () {
+  var b = document.getElementById('shareBtn'), l = document.getElementById('shareLbl');
+  if (!b || !l) return;
+  function flash(t) { l.textContent = t; setTimeout(function () { l.textContent = b.getAttribute('data-label'); }, 1800); }
+  b.addEventListener('click', function () {
+    var url = location.origin + location.pathname;
+    var touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+    if (navigator.share && touch) { navigator.share({ title: document.title, url: url }).catch(function () {}); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () { flash('Link copied'); }, function () { window.prompt('Copy this link:', url); });
+      return;
+    }
+    window.prompt('Copy this link:', url);
+  });
+})();
 </script>
 <script type="module" src="app.js"></script>
 

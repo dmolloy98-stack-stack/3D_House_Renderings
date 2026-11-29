@@ -14,7 +14,10 @@
   h1 { font-weight:400; font-size: clamp(28px, 6vw, 40px); margin:8px 0 8px; }
   p.lead { color:var(--muted); margin:0 0 32px; }
   ul { list-style:none; margin:0; padding:0; display:grid; gap:12px; }
-  a.card { display:block; padding:18px 20px; border:1px solid var(--line); border-radius:6px; color:inherit; text-decoration:none; }
+  li { display:flex; gap:8px; align-items:stretch; }
+  a.card { flex:1; display:block; padding:18px 20px; border:1px solid var(--line); border-radius:6px; color:inherit; text-decoration:none; }
+  button.copy { flex:none; appearance:none; border:1px solid var(--line); background:transparent; color:var(--ink); font-family:inherit; font-size:13px; font-weight:500; line-height:1.2; border-radius:6px; padding:0 14px; cursor:pointer; min-width:92px; }
+  button.copy:hover, button.copy:focus-visible { border-color:var(--accent); outline:none; }
   a.card:hover, a.card:focus-visible { border-color:var(--accent); box-shadow: inset 4px 0 0 var(--accent); outline:none; }
   a.card strong { display:block; font-weight:500; font-size:18px; }
   a.card span { color:var(--muted); font-size:14px; }
@@ -27,13 +30,25 @@
   <p class="lead">Pick a project to explore it in 3D. Works best on a laptop or tablet; phones work too.</p>
   <ul>
     <li>
-      <a class="card" href="avenida-residence/">
-        <strong>Avenida Residence</strong>
+      <a class="card" href="avenida-san-carlos-residence/">
+        <strong>Avenida San Carlos Residence</strong>
         <span>Walk through the house or switch to dollhouse view, with day, dusk and night lighting.</span>
       </a>
+      <button type="button" class="copy" data-path="avenida-san-carlos-residence/" aria-label="Copy link to Avenida San Carlos Residence">Copy link</button>
     </li>
-    <!-- Add new projects here: copy the <li> block above and point href at the new folder. -->
+    <!-- Add new projects here: copy the <li> block above, then change the folder name in href and data-path. -->
   </ul>
 </main>
+<script>
+/* "Copy link" buttons: copy the full address of a project so it can be pasted into a text message. */
+document.querySelectorAll('button.copy').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var url = new URL(b.getAttribute('data-path'), location.href).href;
+    function done() { var o = b.textContent; b.textContent = 'Copied'; setTimeout(function () { b.textContent = o; }, 1800); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { window.prompt('Copy this link:', url); });
+    else window.prompt('Copy this link:', url);
+  });
+});
+</script>
 </body>
 </html>

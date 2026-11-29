@@ -19,14 +19,16 @@ CLAUDE.md             this file
 <project-name>/       one folder per project, each with its own index.html
 ```
 
-Current projects: `avenida-residence/`.
+Current projects: `avenida-san-carlos-residence/` (renamed from `avenida-residence/` at the user's request; the old address no longer works).
 
 ## Adding a new project
 
 1. Create a lowercase, hyphenated folder, for example `new-project-name/`.
 2. Put the project's `index.html` and every file it needs inside that folder.
-3. Add a card for it in the root `index.html` (a comment marks where).
-4. Commit to `main`, push, then open the live links and confirm they load before telling the user they work.
+3. Add a card for it in the root `index.html` (a comment marks where), including its "Copy link" button.
+4. Give the project a "Share link" button like the one in `avenida-san-carlos-residence/index.html`, so the user can text the link easily.
+5. Add its direct link to the "Direct links" list in `README.md`.
+6. Commit to `main`, push, then open the live links and confirm they load before telling the user they work.
 
 ## Rules
 

@@ -4,6 +4,12 @@ Interactive 3D walkthroughs of residential design concepts, published with GitHu
 
 **View the site:** https://dmolloy98-stack-stack.github.io/3D_House_Renderings/
 
+## Direct links
+
+- **Avenida San Carlos Residence:** https://dmolloy98-stack-stack.github.io/3D_House_Renderings/avenida-san-carlos-residence/
+
+Each walkthrough has a **Share link** button in its top-right controls, and the site home page has a **Copy link** button next to each project. Both make it easy to send a link by text.
+
 ## About
 
 Each project is a browser-based 3D model you can explore on a laptop, tablet or phone. Walk through the rooms, switch to a dollhouse view, change the time of day, and compare design options where a project offers them. Nothing needs to be installed and no account is required to view a project.
@@ -14,7 +20,7 @@ Each project lives in its own folder with an `index.html` inside it:
 
 ```
 index.html              <- home page listing every project
-avenida-residence/      <- one project
+avenida-san-carlos-residence/   <- one project
   index.html
   app.js, plan.js, build.js, furnish.js, tex.js
 ```
