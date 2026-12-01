@@ -59,6 +59,7 @@ export function tri(batch, mat, a, b, c, ua, ub, uc) {
   batch.add(g, mat);
 }
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const mulberry32 = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
 // axis-aligned box from (x1,y1,z1) to (x2,y2,z2); mats = material or {px,nx,py,ny,pz,nz}; skip = set of faces
 export function box(batch, mats, x1, y1, z1, x2, y2, z2, skip = '') {
@@ -405,7 +406,7 @@ export function buildRoof(B, M) {
 // ---------- site
 export function buildSite(B, M) {
   const g = (mat, x1, z1, x2, z2, y) => quad(B.site, mat, V(x1, y, z2), V(x2 - x1, 0, 0), V(0, 0, z1 - z2));
-  g(M.grass, -120, -120, 190, 98, -0.6);
+  g(M.grass, -120, -9.3, 190, 98, -0.6);
   g(M.concrete, -0.5, 48.2, 18.9, 88, -0.58);                 // driveway
   g(M.concrete, -30, 88, 120, 93, -0.58);                    // sidewalk
   g(M.asphalt, -120, 94, 190, 130, -0.62);                   // street
@@ -414,14 +415,66 @@ export function buildSite(B, M) {
   for (let z = 55.5; z < 88; z += 2.6) box(B.site, M.paver, 30.0, -0.6, z, 33.6, -0.52, z + 2.1);
   // planting beds along the front
   g(M.gravel, 18.9, 53.0, 29.3, 58, -0.585); g(M.mulch, 34.6, 55.3, 65, 59.5, -0.585); g(M.gravel, 64.8, 22, 69, 59.5, -0.585);
-  // backyard: fence
-  const fence = (x1, z1, x2, z2) => {
-    const alongX = Math.abs(x2 - x1) > Math.abs(z2 - z1);
-    for (let k = 0; k < 6; k++) { const y = -0.4 + k * 1.0; if (alongX) box(B.site, M.fence, x1, y, z1 - 0.05, x2, y + 0.8, z1 + 0.05); else box(B.site, M.fence, x1 - 0.05, y, z1, x1 + 0.05, y + 0.8, z2); }
-    const len = alongX ? x2 - x1 : z2 - z1; for (let a = 0; a <= len; a += 8) { if (alongX) box(B.site, M.darkWood, x1 + a - 0.2, -0.6, z1 - 0.2, x1 + a + 0.2, 5.6, z1 + 0.2); else box(B.site, M.darkWood, x1 - 0.2, -0.6, z1 + a - 0.2, x1 + 0.2, 5.6, z1 + a + 0.2); }
+  // ---- backyard, from the city site plan (SP-1): hedge 7 ft past the patio edge, slope and ocean view beyond
+  const EAST_PL = -5, HEDGE_Z = -7, DIAG = (z) => 3.91 + 0.9289 * (z + 59.47);   // angled property line x at plan z
+  const hedgeMat = M.hedge || (M.hedge = new THREE.MeshStandardMaterial({ color: 0x4f6a3c, roughness: 0.95 }));
+  const brush = M.brush || (M.brush = new THREE.MeshStandardMaterial({ color: 0x6b7552, roughness: 1 }));
+  const town = M.town || (M.town = new THREE.MeshStandardMaterial({ color: 0x9a9878, roughness: 1 }));
+  const sea = M.ocean || (M.ocean = new THREE.MeshLambertMaterial({ color: 0x2f6690, emissive: 0x0f2a40 }));   // matte so the dusk sky doesn't wash it out
+  // patio apron (3 ft of pavers past the cover), then decomposed granite to the hedge
+  g(M.paver, 0, -3, 34.6, 0, -0.57);
+  g(M.gravel, EAST_PL, HEDGE_Z, DIAG(HEDGE_Z), -3, -0.58);
+  // hedge: a trimmed box with a softened top, and a taller hedge along the angled property line
+  const hedge = (x1, z1, x2, z2, h, w) => {
+    const L = Math.hypot(x2 - x1, z2 - z1), a = Math.atan2(z2 - z1, x2 - x1);
+    const geo = new RoundedBoxGeometry(L, h, w, 2, 0.6); geo.rotateY(-a); geo.translate((x1 + x2) / 2, -0.6 + h / 2, (z1 + z2) / 2);
+    B.site.add(geo, hedgeMat);
+    const R = mulberry32(Math.round(x1 * 13 + z1 * 7));
+    for (let t = 0.6; t < L - 0.6; t += 1.1) {
+      const b = new THREE.IcosahedronGeometry(0.75 + R() * 0.35, 1);
+      b.scale(1, 0.55, w / 2.2); b.rotateY(-a);
+      b.translate(x1 + Math.cos(a) * t + (R() - 0.5) * 0.2, -0.6 + h - 0.15 + R() * 0.15, z1 + Math.sin(a) * t + (R() - 0.5) * 0.2);
+      B.site.add(b, hedgeMat);
+    }
+    const n = Math.ceil(L / 2); for (let i = 0; i < n; i++) { const xa = x1 + (x2 - x1) * i / n, za = z1 + (z2 - z1) * i / n, xb = x1 + (x2 - x1) * (i + 1) / n, zb = z1 + (z2 - z1) * (i + 1) / n; addColl(Math.min(xa, xb) - w / 2, Math.min(za, zb) - w / 2, Math.max(xa, xb) + w / 2, Math.max(za, zb) + w / 2); }
   };
-  fence(-14, -38, 80, -38); fence(-14, -38, -14, 30); fence(80, -38, 80, 30);
-  addColl(-14.2, -38.2, 80.2, -37.8); addColl(-14.2, -38, -13.8, 30); addColl(79.8, -38, 80.2, 30);
-  // pool-free backyard terrace pavers off the patio
-  g(M.paver, 16, -12, 34.5, 0, -0.57);
+  hedge(EAST_PL + 1.0, HEDGE_Z - 1.0, DIAG(HEDGE_Z) - 1.5, HEDGE_Z - 1.0, 3.6, 2.6);
+  hedge(DIAG(HEDGE_Z) - 1.5, HEDGE_Z - 1.0, DIAG(30) - 1.5, 30, 6.0, 3.0);
+  // slatted wood fence on the east property line
+  for (let k = 0; k < 6; k++) { const y = -0.4 + k * 1.0; box(B.site, M.fence, EAST_PL - 0.1, y, HEDGE_Z, EAST_PL + 0.0, y + 0.8, 40); }
+  for (let z = HEDGE_Z; z <= 40; z += 8) box(B.site, M.darkWood, EAST_PL - 0.3, -0.6, z - 0.2, EAST_PL + 0.1, 5.6, z + 0.2);
+  addColl(EAST_PL - 0.3, HEDGE_Z, EAST_PL + 0.1, 40);
+  // natural slope beyond the hedge, dropping toward the lower town
+  {
+    const nx = 40, nz = 44, x0 = -130, x1 = 320, z0 = HEDGE_Z - 2.3, z1 = -560;
+    const R = mulberry32(11), pos = [], uv = [];
+    const hAt = (x, z, i, j) => { const d = z0 - z; const y = -0.6 - Math.min(1, d / 3) - d * 0.55 - Math.pow(d, 1.15) * 0.05 + (R() - 0.5) * 3 * Math.min(1, d / 20); return Math.max(-130, y); };
+    const H = []; for (let i = 0; i <= nx; i++) { H[i] = []; for (let j = 0; j <= nz; j++) { const x = x0 + (x1 - x0) * i / nx, z = z0 + (z1 - z0) * Math.pow(j / nz, 1.3); H[i][j] = [x, hAt(x, z, i, j), z]; } }
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      const a = H[i][j], b = H[i + 1][j], c = H[i + 1][j + 1], d = H[i][j + 1];
+      for (const p of [a, c, b, a, d, c]) { pos.push(...p); uv.push(p[0] / 8, p[2] / 8); }
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals();
+    B.site.add(geo, brush);
+    // scattered native shrubs on the slope
+    for (let k = 0; k < 70; k++) {
+      const x = -60 + R() * 200, z = -15 - R() * 185, d = z0 - z;
+      const y = Math.max(-130, -0.6 - 1 - d * 0.55 - Math.pow(d, 1.15) * 0.05);
+      const r = 3 + R() * 4, s = new THREE.IcosahedronGeometry(r, 1); s.scale(1, 0.6, 1); s.translate(x, y + r * 0.35, z); B.site.add(s, hedgeMat);
+    }
+  }
+  // distant lower town, then the ocean to the horizon
+  box(B.site, town, -2500, -160, -760, 3500, -130, -190);
+  {
+    const R = mulberry32(23);
+    const walls = [0xe2dccd, 0xece8de, 0xd2c4b0].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
+    const roofs = [0x96604a, 0x6e6e6e, 0xa86e50, 0x5a5c60].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
+    for (let k = 0; k < 120; k++) {
+      const x = -900 + R() * 2400, z = -230 - R() * 480, w = 30 + R() * 25, d = 25 + R() * 20, h = 12 + R() * 12;
+      box(B.site, walls[k % 3], x, -130, z - d, x + w, -130 + h, z);
+      box(B.site, roofs[k % 4], x - 1, -130 + h, z - d - 1, x + w + 1, -130 + h + 4, z + 1);
+    }
+  }
+  box(B.site, M.gravel, -2500, -134, -775, 3500, -130, -755);   // beach
+  quad(B.site, sea, V(-8000, -133, -760), V(16000, 0, 0), V(0, 0, -4300));   // u x v points up
 }

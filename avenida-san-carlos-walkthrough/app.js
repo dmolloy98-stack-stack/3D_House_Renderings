@@ -23,7 +23,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.localClippingEnabled = true;
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(isTouch && innerWidth < innerHeight ? 78 : 66, innerWidth / innerHeight, 0.15, 2000);
+const camera = new THREE.PerspectiveCamera(isTouch && innerWidth < innerHeight ? 78 : 66, innerWidth / innerHeight, 0.15, 5200);
 camera.rotation.order = 'YXZ';
 
 async function init() {
@@ -53,8 +53,8 @@ async function init() {
   for (const [k, m] of Object.entries(M)) { const list = Array.isArray(m) ? m : [m]; for (const mm of list) { if (!mm.isMaterial) continue; allMats.add(mm); if (!noClip.has(k)) mm.clippingPlanes = [clip]; } }
 
   // ---------- sky, sun, lights
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, depthWrite: false }));
-  scene.add(sky);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 32, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, depthWrite: false }));
+  sky.renderOrder = -1; scene.add(sky);
   const skies = { day: skyTex('#7aa6cf', '#dfe9ee', '#eef0ea'), dusk: skyTex('#41507a', '#f0b38a', '#e9c9a8'), night: skyTex('#070c1a', '#1b2742', '#1d2537') };
   const hemi = new THREE.HemisphereLight(0xdfeaf5, 0x8a7e66, 0.35); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true;
@@ -62,7 +62,7 @@ async function init() {
   Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 400 });
   sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.04;
   sun.target.position.set(32, 0, 28); scene.add(sun, sun.target);
-  scene.fog = new THREE.Fog(0xe6ebec, 160, 900);
+  scene.fog = new THREE.Fog(0xe6ebec, 350, 3600);
 
   // night lights: one or two per room, plus porch & garage
   const pts = []; const maxL = small ? 10 : 18; const perRoom = {};
@@ -242,9 +242,10 @@ async function init() {
   const fmtFt = (v) => { const ft = Math.floor(v + 1e-6), inch = Math.round((v - ft) * 12); return inch === 12 ? `${ft + 1}'-0"` : `${ft}'-${inch}"`; };
   let lastRoom = undefined, lastKey = '';
   function updateHud(r) {
-    const key = (r ? r.id : 'none') + mode; if (key === lastKey) return; lastKey = key; lastRoom = r;
+    const back = !r && walk.z < 0; const key = (r ? r.id : back ? 'back' : 'none') + mode; if (key === lastKey) return; lastKey = key; lastRoom = r;
     const name = $('#roomName'), meta = $('#roomMeta'), notes = $('#roomNotes');
     if (mode === 'doll' && !r) { name.textContent = 'Dollhouse'; meta.textContent = 'Drag to orbit · pinch or scroll to zoom · tap a room to step in'; notes.innerHTML = ''; return; }
+    if (back && mode !== 'doll') { name.textContent = 'Backyard'; meta.textContent = 'Hedge 7\' past the patio · natural slope and ocean view beyond'; notes.innerHTML = '<li>Decomposed granite strip to a trimmed hedge</li><li>Ocean view over the hedge</li>'; return; }
     if (!r) { name.textContent = 'Front Yard'; meta.textContent = '200 Avenida San Carlos · San Clemente, CA'; notes.innerHTML = '<li>Smooth stucco in Snow Omega, painted board & batten</li><li>El Dorado Casablanca stone, clean grout lines</li><li>Black windows with grids, black standing seam roof</li>'; return; }
     name.textContent = r.name;
     const q = r.rects[0]; const w = q[2] - q[0], d = q[3] - q[1];

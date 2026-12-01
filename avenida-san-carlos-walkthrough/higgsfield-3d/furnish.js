@@ -668,7 +668,7 @@ export function furnish(B, M) {
     const mb = F(21.0, 87.0); mb.box(M.black, -0.08, -0.6, -0.08, 0.08, 3.4, 0.08); mb.rbox(M.black, 0, 3.75, 0, 0.8, 0.7, 1.6, 0.25, 3);
     // olive trees and planting
     const tree = (x, z, s = 1) => { const f = F(x, z); f.geo(cyl(0.25 * s, 0.4 * s, 7 * s, 10), M.trunk, 0, -0.6 + 3.5 * s, 0, 0.08, 0, 0.05); const R = mulberry(Math.round(x * 3 + z)); for (let i = 0; i < 40; i++) { const a = R() * PI * 2, rr = R() * 5 * s, y = 7 * s + R() * 5 * s; f.geo(new THREE.IcosahedronGeometry((0.9 + R() * 1.2) * s, 0), M.olive, Math.cos(a) * rr, y, Math.sin(a) * rr, R(), R(), R(), 1, 0.65, 1); } f.solid(-0.5, -0.5, 0.5, 0.5); };
-    tree(24.0, 68.0); tree(52.0, 70.0, 1.15); tree(-8, 10, 1.2); tree(72, -20, 1.3); tree(6, -26, 1.0);
+    tree(24.0, 68.0); tree(52.0, 70.0, 1.15); tree(58.0, 11.0, 1.1);   // side-yard olive; the yard behind the hedge is natural slope
     const agave = (x, z, s = 1) => { const f = F(x, z); for (let i = 0; i < 12; i++) { const a = i * PI * 2 / 12; f.geo(new THREE.ConeGeometry(0.18 * s, 2.0 * s, 4), M.agave, Math.cos(a) * 0.35 * s, -0.6 + 0.8 * s, Math.sin(a) * 0.35 * s, Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9); } };
     for (const [x, z] of [[20.5, 55.3], [23.5, 56.2], [26.5, 55.3], [37, 57.5], [41, 57.0], [45, 57.6], [49, 57.0], [53, 57.6], [57, 57.0], [61, 57.5], [66.5, 30], [66.5, 38], [66.5, 46]]) agave(x, z, 0.9);
     const grass = (x, z) => { const f = F(x, z); for (let i = 0; i < 18; i++) { const a = i * 2.4; f.geo(new THREE.ConeGeometry(0.05, 2.4, 3), M.olive, Math.cos(a) * 0.25, 0.6, Math.sin(a) * 0.25, Math.cos(a) * 0.35, 0, Math.sin(a) * 0.35); } };
@@ -676,7 +676,5 @@ export function furnish(B, M) {
     const boxwood = (x, z, r = 1) => F(x, z).geo(new THREE.IcosahedronGeometry(r, 1), M.plant, 0, -0.6 + r * 0.8, 0, 0, 0, 0, 1, 0.8, 1);
     for (const z of [58, 62, 66, 70, 74, 78, 82]) { boxwood(29.0, z, 0.8); boxwood(34.6, z, 0.8); }
     plant(F(34.0, 52.6), M, 0, 0, { h: 5, potR: 1.0, pot: M.terracotta });
-    // backyard lounge
-    for (const x of [21, 27]) { const l = F(x, -6, FACE_S); l.box(M.darkWood, -1.1, -0.6, -3, 1.1, 0.4, 3); l.rbox(M.linenWhite, 0, 0.55, 0.3, 2.0, 0.3, 5.0, 0.1, 2); l.rbox(M.linenWhite, 0, 1.2, -2.4, 2.0, 0.3, 1.8, 0.1, 2, 0); }
   }
 }
