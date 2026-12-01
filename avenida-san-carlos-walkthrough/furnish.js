@@ -579,7 +579,7 @@ export function furnish(B, M) {
   }
   // ================= BEDROOM 1 (irregular board & batten headboard wall, oak wardrobe, woven pendant)
   {
-    const hb = BI(34.6, 43.65, FACE_E); const L = 11.15;
+    const hb = BI(34.6, 54.8, FACE_E); const L = 11.15; // origin at the south corner so the wall runs north over the bed (z 54.8 -> 43.65)
     for (const k of [1, 3.5, 5.5, 6.5, 8.5, 11]) { const x = k * L / 12; hb.box(M.headboardPaint, x - 0.0625, 0.42, 0, x + 0.0625, 9.0, 0.12); }
     for (const x of [2.25 * L / 12, 9.75 * L / 12]) { hb.box(M.oak, x - 0.8, 3.4, 0.0, x + 0.8, 7.8, 0.1); hb.box(M.mirror, x - 0.72, 3.48, 0.1, x + 0.72, 7.72, 0.11); }
     bed(F(34.7, 49.25, FACE_E), M, { w: 5.2, l: 6.9, head: 3.6, frame: M.greyUph, duvet: M.linenWhite, pillowMat: M.greyUph, throwMat: M.charcoal, accent: M.linen });
