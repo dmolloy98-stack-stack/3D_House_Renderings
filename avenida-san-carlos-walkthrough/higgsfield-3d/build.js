@@ -344,6 +344,9 @@ export function buildFloorsCeilings(B, M) {
   }
   // slab edge / foundation
   for (const [x1, z1, x2, z2] of FOOTPRINT) box(B.shell, M.foundation, x1, -0.6, z1, x2, 0, z2, 'py');
+  // subfloor just under the room floors, so door thresholds (wall thickness) show wood instead of the lawn below
+  const sub = M[(ROOMS.find(r => r.id === 'entry') || {}).floor] || M.foundation;
+  for (const [x1, z1, x2, z2] of FOOTPRINT) quad(B.shell, sub, V(x1, -0.004, z2), V(x2 - x1, 0, 0), V(0, 0, z1 - z2));
 }
 
 // ---------- roof
@@ -499,15 +502,15 @@ export function buildSite(B, M) {
     const ang = Math.atan2(0.6806, 0.7327);
     nbr(100.5, 3.4, ang, 40, 39, 11, warm);
     // neighbours' level back yards (ours drops away behind the hedge)
-    g(lawnN, -300, -42, EAST_PL - 0.15, -6.6, -0.6);
-    shapeXZ([[DIAG(-6.6) + 0.5, -6.6], [320, -6.6], [320, -32], [DIAG(-32) + 0.5, -32]], lawnN, -0.6);
+    g(lawnN, -135, -42, EAST_PL - 0.15, -6.6, -0.6);            // only behind the two garage-side houses
+    shapeXZ([[Math.max(66, DIAG(-6.6) + 0.5), -6.6], [140, -6.6], [140, -30], [66, -30]], lawnN, -0.6);   // only behind the Levante house
   }
   // natural slope beyond the hedge, dropping toward the lower town
   {
     const nx = 52, nz = 44, x0 = -300, x1 = 320, z0 = HEDGE_Z - 2.3, z1 = -560;
     const R = mulberry32(11), pos = [], uv = [];
     // neighbours' yards stay level further back (garage side to z -42, bedroom side to z -32); ours slopes from the hedge
-    const start = (x, z) => x < EAST_PL ? -42 : (x > DIAG(z) ? -32 : z0);
+    const start = (x, z) => (x < EAST_PL && x > -135) ? -42 : (x > Math.max(66, DIAG(z)) && x < 140 ? -30 : z0);
     const hAt = (x, z, i, j) => { const d = Math.max(0, start(x, z) - z); if (d === 0) { R(); return -0.7; } const y = -0.6 - Math.min(1, d / 3) - d * 0.55 - Math.pow(d, 1.15) * 0.05 + (R() - 0.5) * 3 * Math.min(1, d / 20); return Math.max(-130, y); };
     const H = []; for (let i = 0; i <= nx; i++) { H[i] = []; for (let j = 0; j <= nz; j++) { const x = x0 + (x1 - x0) * i / nx, z = z0 + (z1 - z0) * Math.pow(j / nz, 1.3); H[i][j] = [x, hAt(x, z, i, j), z]; } }
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
@@ -519,7 +522,7 @@ export function buildSite(B, M) {
     // scattered native shrubs on the slope
     for (let k = 0; k < 70; k++) {
       const x = -60 + R() * 200, z = -15 - R() * 185, d = z0 - z;
-      if ((x < EAST_PL + 8 && z > -52) || (x > DIAG(z) - 8 && z > -42)) continue;   // keep shrubs off the neighbours' level yards
+      if ((x < EAST_PL + 8 && x > -143 && z > -52) || (x > 58 && x < 148 && z > -40)) continue;   // keep shrubs off the neighbours' level yards
       const y = Math.max(-130, -0.6 - 1 - d * 0.55 - Math.pow(d, 1.15) * 0.05);
       const r = 3 + R() * 4, s = new THREE.IcosahedronGeometry(r, 1); s.scale(1, 0.6, 1); s.translate(x, y + r * 0.35, z); B.site.add(s, hedgeMat);
     }
