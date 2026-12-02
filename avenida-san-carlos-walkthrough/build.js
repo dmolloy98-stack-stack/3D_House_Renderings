@@ -413,14 +413,35 @@ export function buildSite(B, M) {
   const g = (mat, x1, z1, x2, z2, y) => quad(B.site, mat, V(x1, y, z2), V(x2 - x1, 0, 0), V(0, 0, z1 - z2));
   // front yard per the city site plan SP-1: curb line 70-71 (about 21 ft from the front door), street beyond; no sidewalk
   const CURB = 70;
-  g(M.lawn || M.grass, -120, -6.6, 190, CURB, -0.6);          // lawn, front and back (client, Dec 2 2026)
+  const EAST_PL = -5, HEDGE_Z = -4.3, DIAG = (z) => 3.91 + 0.9289 * (z + 59.47);   // property lines from SP-1: straight garage-side line, angled line on the bedroom side
+  const lawn = M.lawn || M.grass;
+  const lawnN = M.lawnN || (M.lawnN = lawn.clone()); lawnN.color.set(0xc9cc9a);   // neighbours' yards: a slightly duller lawn so our lot edge reads
+  const shapeXZ = (pts, mat, y) => { const s = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z))); const geo = new THREE.ShapeGeometry(s); geo.rotateX(-Math.PI / 2); geo.translate(0, y, 0); B.site.add(geo, mat); };
+  g(lawnN, -400, -6.6, 400, CURB, -0.6);                      // ground beyond our lot
+  // street corner (SP-1 "line of curb" + aerial): Avenida San Carlos runs along the front, Levante leaves it at the
+  // bedroom-side corner; the front property line follows the curb return, so the angled side line meets it at about (100, 44)
+  const LV = [125, 37], LD = [0.77, -0.64], LN = [0.64, 0.77], LW = 37;   // Levante south curb line, direction, normal, width
+  const lv = (t, off = 0) => [LV[0] + LD[0] * t + LN[0] * off, LV[1] + LD[1] * t + LN[1] * off];
+  const P0 = [55, 70.5], P1 = [84.2, 70.5], P2 = lv(-20);
+  const bz = (t) => [0, 1].map(k => (1 - t) * (1 - t) * P0[k] + 2 * (1 - t) * t * P1[k] + t * t * P2[k]);
+  const curve = []; for (let i = 0; i <= 16; i++) curve.push(bz(i / 16));
+  // our lot (and its parkway) in the real lawn, bounded by the property lines and the curb
+  shapeXZ([[EAST_PL, -6.6], [DIAG(-6.6), -6.6], [100, 44], ...curve.slice().reverse(), [EAST_PL, CURB]], lawn, -0.59);
   g(M.concrete, 1.0, 48.2, 18.0, CURB, -0.58);                // driveway
-  box(B.site, M.concrete, -120, -0.62, CURB, 190, -0.45, CURB + 1);   // curb
-  g(M.asphalt, -120, CURB + 1, 190, 130, -0.62);              // street
+  box(B.site, M.concrete, -400, -0.62, CURB, 55, -0.45, CURB + 1);   // curb along Avenida
+  for (let i = 0; i < curve.length - 1; i++) {                 // curb return into Levante
+    const [xa, za] = curve[i], [xb, zb] = curve[i + 1], L = Math.hypot(xb - xa, zb - za), geo = new THREE.BoxGeometry(L, 0.17, 1.0);
+    geo.rotateY(-Math.atan2(zb - za, xb - xa)); geo.translate((xa + xb) / 2, -0.535, (za + zb) / 2); B.site.add(geo, M.concrete);
+  }
+  { const a = lv(-20), b = lv(55), L = Math.hypot(b[0] - a[0], b[1] - a[1]), geo = new THREE.BoxGeometry(L, 0.17, 1.0);
+    geo.rotateY(-Math.atan2(b[1] - a[1], b[0] - a[0])); geo.translate((a[0] + b[0]) / 2, -0.535, (a[1] + b[1]) / 2); B.site.add(geo, M.concrete); }
+  g(M.asphalt, -400, CURB + 1, 400, 130, -0.62);              // Avenida San Carlos
+  g(lawnN, -400, 130, 400, 260, -0.6);                        // across the street
+  { const a = lv(-75), b = lv(55); quad(B.site, M.asphalt, V(a[0], -0.575, a[1]), V(LN[0] * LW, 0, LN[1] * LW), V(b[0] - a[0], 0, b[1] - a[1])); }   // Levante
+  shapeXZ([P0, ...curve, lv(-20, LW), [P0[0], 100]], M.asphalt, -0.578);   // corner fillet
   // front walk pavers from the porch to the curb, set in the lawn
   for (let z = 55.6; z < CURB - 1.5; z += 2.6) box(B.site, M.paver, 30.0, -0.6, z, 33.6, -0.52, z + 2.1);
   // ---- backyard: hedge 40% closer than the city site plan (client, Dec 2 2026): patio edge to hedge face 6.7 -> 4.0 ft
-  const EAST_PL = -5, HEDGE_Z = -4.3, DIAG = (z) => 3.91 + 0.9289 * (z + 59.47);   // angled property line x at plan z
   const hedgeMat = M.hedge || (M.hedge = new THREE.MeshStandardMaterial({ color: 0x4f6a3c, roughness: 0.95 }));
   const brush = M.brush || (M.brush = new THREE.MeshStandardMaterial({ color: 0x6b7552, roughness: 1 }));
   const town = M.town || (M.town = new THREE.MeshStandardMaterial({ color: 0x9a9878, roughness: 1 }));
@@ -443,16 +464,51 @@ export function buildSite(B, M) {
     const n = Math.ceil(L / 2); for (let i = 0; i < n; i++) { const xa = x1 + (x2 - x1) * i / n, za = z1 + (z2 - z1) * i / n, xb = x1 + (x2 - x1) * (i + 1) / n, zb = z1 + (z2 - z1) * (i + 1) / n; addColl(Math.min(xa, xb) - w / 2, Math.min(za, zb) - w / 2, Math.max(xa, xb) + w / 2, Math.max(za, zb) + w / 2); }
   };
   hedge(EAST_PL + 1.0, HEDGE_Z - 1.0, DIAG(HEDGE_Z) - 1.5, HEDGE_Z - 1.0, 3.6, 2.6);
-  hedge(DIAG(HEDGE_Z) - 1.5, HEDGE_Z - 1.0, DIAG(30) - 1.5, 30, 6.0, 3.0);
-  // slatted wood fence on the east property line
-  for (let k = 0; k < 6; k++) { const y = -0.4 + k * 1.0; box(B.site, M.fence, EAST_PL - 0.1, y, HEDGE_Z, EAST_PL + 0.0, y + 0.8, 40); }
-  for (let z = HEDGE_Z; z <= 40; z += 8) box(B.site, M.darkWood, EAST_PL - 0.3, -0.6, z - 0.2, EAST_PL + 0.1, 5.6, z + 0.2);
-  addColl(EAST_PL - 0.3, HEDGE_Z, EAST_PL + 0.1, 40);
+  hedge(DIAG(HEDGE_Z) - 1.5, HEDGE_Z - 1.0, DIAG(44) - 1.5, 44, 6.0, 3.0);   // angled side line, all the way to the front corner
+  // slatted wood fence on the garage-side property line (5 ft from the garage), back hedge to the garage front, then a low hedge to the curb
+  for (let k = 0; k < 6; k++) { const y = -0.4 + k * 1.0; box(B.site, M.fence, EAST_PL - 0.1, y, HEDGE_Z, EAST_PL + 0.0, y + 0.8, 47.7); }
+  for (let z = HEDGE_Z; z <= 47.7; z += 8) box(B.site, M.darkWood, EAST_PL - 0.3, -0.6, z - 0.2, EAST_PL + 0.1, 5.6, z + 0.2);
+  addColl(EAST_PL - 0.3, HEDGE_Z, EAST_PL + 0.1, 47.7);
+  hedge(EAST_PL - 0.6, 49.0, EAST_PL - 0.6, 66.0, 2.6, 1.8);
+  // ---- neighbouring houses (aerial, scaled to SP-1): simple stucco masses with hip roofs, to show the side yards
+  {
+    const nWall = M.nWall || (M.nWall = new THREE.MeshStandardMaterial({ color: 0xe7e0d3, roughness: 0.9 }));
+    const nRoof = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, side: THREE.DoubleSide });
+    const nbr = (cx, cz, ang, W, D, H, roofMat, pitch = 0.33) => {
+      const wall = new THREE.BoxGeometry(W, H + 0.6, D); wall.translate(0, -0.6 + (H + 0.6) / 2, 0); wall.rotateY(ang); wall.translate(cx, 0, cz); B.site.add(wall, nWall);
+      const o = 1.5, w = W / 2 + o, d = D / 2 + o, e = H, run = Math.min(w, d), top = e + run * pitch;
+      const A = [-w, e, d], Bq = [w, e, d], C = [w, e, -d], Dq = [-w, e, -d];
+      let tris;
+      if (w >= d) { const r1 = [-(w - run), top, 0], r2 = [w - run, top, 0]; tris = [A, Bq, r2, A, r2, r1, C, Dq, r1, C, r1, r2, Dq, A, r1, Bq, C, r2]; }
+      else { const r1 = [0, top, -(d - run)], r2 = [0, top, d - run]; tris = [A, Bq, r2, C, Dq, r1, Bq, C, r1, Bq, r1, r2, Dq, A, r2, Dq, r2, r1]; }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(tris.flat(), 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(tris.map(p => [p[0] / 8, p[2] / 8]).flat(), 2)); geo.computeVertexNormals();
+      geo.rotateY(ang); geo.translate(cx, 0, cz); B.site.add(geo, roofMat);
+      const corners = [[-W / 2, -D / 2], [W / 2, -D / 2], [W / 2, D / 2], [-W / 2, D / 2]].map(([x, z]) => [cx + x * Math.cos(ang) + z * Math.sin(ang), cz - x * Math.sin(ang) + z * Math.cos(ang)]);
+      addColl(Math.min(...corners.map(c => c[0])), Math.min(...corners.map(c => c[1])), Math.max(...corners.map(c => c[0])), Math.max(...corners.map(c => c[1])));
+    };
+    const gray = nRoof(0x6f7073), dark = nRoof(0x45474b), warm = nRoof(0x7c7a76);
+    // garage side: the next house sits about 4.5 ft past the property line (about 9.5 ft wall to wall from our garage)
+    nbr(-23.1, 39.5, 0, 27.2, 28.0, 10, gray);            // front wing  x -36.7..-9.5, z 25.5..53.5
+    nbr(-36.25, 6.25, 0, 53.5, 38.5, 10, gray);           // main body   x -63..-9.5,  z -13..25.5
+    box(B.site, nWall, -36.7, 8.6, -26, -9.5, 9.0, -12.9);   // white patio cover behind it
+    for (const [x, z] of [[-36.2, -25.5], [-10, -25.5], [-36.2, -13.4]]) box(B.site, nWall, x - 0.25, -0.6, z - 0.25, x + 0.25, 8.6, z + 0.25);
+    g(M.concrete, -72.5, 40, -64, CURB, -0.58);           // its driveway
+    nbr(-99.5, 13.2, 0, 53, 63, 19, dark);                // next one along: two storey, x -126..-73, z -18..44.7
+    // bedroom side: the house on Levante, parallel to our angled property line, about 8 ft beyond it
+    const ang = Math.atan2(0.6806, 0.7327);
+    nbr(100.5, 3.4, ang, 40, 39, 11, warm);
+    // neighbours' level back yards (ours drops away behind the hedge)
+    g(lawnN, -300, -42, EAST_PL - 0.15, -6.6, -0.6);
+    shapeXZ([[DIAG(-6.6) + 0.5, -6.6], [320, -6.6], [320, -32], [DIAG(-32) + 0.5, -32]], lawnN, -0.6);
+  }
   // natural slope beyond the hedge, dropping toward the lower town
   {
-    const nx = 40, nz = 44, x0 = -130, x1 = 320, z0 = HEDGE_Z - 2.3, z1 = -560;
+    const nx = 52, nz = 44, x0 = -300, x1 = 320, z0 = HEDGE_Z - 2.3, z1 = -560;
     const R = mulberry32(11), pos = [], uv = [];
-    const hAt = (x, z, i, j) => { const d = z0 - z; const y = -0.6 - Math.min(1, d / 3) - d * 0.55 - Math.pow(d, 1.15) * 0.05 + (R() - 0.5) * 3 * Math.min(1, d / 20); return Math.max(-130, y); };
+    // neighbours' yards stay level further back (garage side to z -42, bedroom side to z -32); ours slopes from the hedge
+    const start = (x, z) => x < EAST_PL ? -42 : (x > DIAG(z) ? -32 : z0);
+    const hAt = (x, z, i, j) => { const d = Math.max(0, start(x, z) - z); if (d === 0) { R(); return -0.7; } const y = -0.6 - Math.min(1, d / 3) - d * 0.55 - Math.pow(d, 1.15) * 0.05 + (R() - 0.5) * 3 * Math.min(1, d / 20); return Math.max(-130, y); };
     const H = []; for (let i = 0; i <= nx; i++) { H[i] = []; for (let j = 0; j <= nz; j++) { const x = x0 + (x1 - x0) * i / nx, z = z0 + (z1 - z0) * Math.pow(j / nz, 1.3); H[i][j] = [x, hAt(x, z, i, j), z]; } }
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       const a = H[i][j], b = H[i + 1][j], c = H[i + 1][j + 1], d = H[i][j + 1];
@@ -463,6 +519,7 @@ export function buildSite(B, M) {
     // scattered native shrubs on the slope
     for (let k = 0; k < 70; k++) {
       const x = -60 + R() * 200, z = -15 - R() * 185, d = z0 - z;
+      if ((x < EAST_PL + 8 && z > -52) || (x > DIAG(z) - 8 && z > -42)) continue;   // keep shrubs off the neighbours' level yards
       const y = Math.max(-130, -0.6 - 1 - d * 0.55 - Math.pow(d, 1.15) * 0.05);
       const r = 3 + R() * 4, s = new THREE.IcosahedronGeometry(r, 1); s.scale(1, 0.6, 1); s.translate(x, y + r * 0.35, z); B.site.add(s, hedgeMat);
     }
