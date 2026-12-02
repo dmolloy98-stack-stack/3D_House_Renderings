@@ -108,8 +108,8 @@ function pillow(f, mat, x, y, z, w = 1.5, h = 1.4, rx = 0, ry = 0) { f.geo(round
 function barrelChair(f, M, { mat, legMat }) { // curved boucle dining chair
   for (const [x, z] of [[-0.6, -0.5], [0.6, -0.5], [-0.6, 0.55], [0.6, 0.55]]) f.box(legMat, x - 0.05, 0, z - 0.05, x + 0.05, 1.5, z + 0.05);
   f.rbox(mat, 0, 1.55, 0.05, 1.65, 0.3, 1.55, 0.12, 3);
-  f.geo(cyl(0.92, 0.88, 1.15, 28, true, PI * 0.15 + PI / 2, PI * 1.0), mat, 0, 2.2, 0.05);
-  f.geo(new THREE.TorusGeometry(0.9, 0.09, 8, 28, PI), mat, 0, 2.78, 0.05, PI / 2, 0, PI);
+  f.geo(cyl(0.88, 0.85, 1.15, 28, true, PI / 2, PI), mat, 0, 2.27, 0.05);                 // back: half shell behind the seat
+  f.geo(new THREE.TorusGeometry(0.88, 0.09, 8, 28, PI), mat, 0, 2.85, 0.05, -PI / 2, 0, 0);    // rounded top rail on the shell
   f.solid(-0.8, -0.8, 0.8, 0.8);
 }
 function table(f, M, { w, d, h = 2.5, top, leg = M.oak, round = false, pedestal = false }) {
@@ -169,11 +169,11 @@ function art(f, M, x, y, z, w, h, mat, frame = M.oak) { // on a wall, facing +z
   f.geo(new THREE.PlaneGeometry(w, h), mat, x, y, z + 0.105);
 }
 function toilet(f, M, tw = 1.6) { // back against wall at z=0, facing +z; tw = tank width
-  f.rbox(M.porcelainWhite, 0, 2.4, 0.38, tw, 1.15, 0.55, 0.12, 3);
+  f.rbox(M.porcelainWhite, 0, 1.9, 0.38, tw, 1.25, 0.55, 0.12, 3);   // tank sits on the bowl
   f.geo(cyl(0.55, 0.42, 1.25, 24), M.porcelainWhite, 0, 0.62, 1.25, 0, 0, 0, 1, 1, 1.3);
   f.geo(cyl(0.62, 0.62, 0.09, 24), M.porcelainWhite, 0, 1.3, 1.3, 0, 0, 0, 1, 1, 1.32);
   f.rbox(M.porcelainWhite, 0, 0.85, 0.75, 0.9, 1.1, 0.7, 0.15, 2);
-  f.box(M.chrome, 0.55, 2.75, 0.62, 0.7, 2.8, 0.68);
+  f.box(M.chrome, tw / 2 - 0.25, 2.3, 0.62, tw / 2 - 0.1, 2.35, 0.68);
   f.solid(-0.85, 0, 0.85, 2.3);
 }
 function fan(f, M, x, z, clg, mat = M.trim) { // white three-blade fan (board)
@@ -345,12 +345,16 @@ export function furnish(B, M) {
     for (const x of [6.5, 9.5]) { ch(x, 3.3 - 1.0, 0); ch(x, 6.5 + 1.0, PI); }
     ch(5.0 - 1.0, 4.9, FACE_E); ch(11.0 + 1.0, 4.9, FACE_W);
     vase(tb, M, 0, 2.5, 0, M.pot, 1.0); tb.geo(new THREE.IcosahedronGeometry(0.5, 0), M.olive, 0, 3.9, 0, 0.3, 0.2, 0, 1, 1.4, 1);
-    // empire shade chandelier over table
-    const c = F(8.0, 4.9);
-    c.geo(cyl(0.015, 0.015, 3.0), M.brass, 0, 9.5, 0); c.geo(cyl(0.05, 0.05, 0.6), M.brass, 0, 7.8, 0);
-    for (let i = 0; i < 5; i++) { const a = i * PI * 2 / 5; c.geo(new THREE.TorusGeometry(0.9, 0.025, 6, 20, PI / 2), M.brass, Math.cos(a) * 0.9, 7.8, Math.sin(a) * 0.9, 0, -a, PI); c.geo(cyl(0.18, 0.32, 0.4, 16, true), M.shade, Math.cos(a) * 1.8, 7.85, Math.sin(a) * 1.8); c.geo(sph(0.08, 8, 6), M.bulb, Math.cos(a) * 1.8, 7.75, Math.sin(a) * 1.8); }
+    // brass triangle-frame chandelier with two linen shades (design deck), bar running along the table
+    const c = F(8.0, 4.9), rodTop = 11.0, apex = 8.4, barY = 7.73, dx = 1.9;
+    c.geo(cyl(0.02, 0.02, rodTop - apex), M.brass, 0, (rodTop + apex) / 2, 0); c.geo(cyl(0.12, 0.12, 0.04, 16), M.brass, 0, rodTop - 0.02, 0);
+    c.box(M.brass, -2.0, barY - 0.03, -0.03, 2.0, barY + 0.03, 0.03);
+    const armL = Math.hypot(dx, apex - barY), armA = Math.atan2(apex - barY, dx);
+    for (const s of [-1, 1]) {
+      c.geo(cyl(0.02, 0.02, armL), M.brass, s * dx / 2, (apex + barY) / 2, 0, 0, 0, s * (PI / 2 - armA));   // arm from bar end up to the rod
+      c.geo(cyl(0.32, 0.55, 0.9, 24, true), M.shade, s * dx, barY - 0.48, 0); c.geo(sph(0.1, 8, 6), M.bulb, s * dx, barY - 0.55, 0);
+    }
     LIGHTS.push([8.0, 7.4, 4.9, 16, 20, 'nook']);
-    plant(F(14.2, 1.6), M, 0, 0, { h: 5.5, kind: 'fiddle' });
   }
   // ================= LIVING: media built-in (east wall, faces west)
   {
@@ -410,10 +414,10 @@ export function furnish(B, M) {
   {
     const f = BI(25.4, 33.5, FACE_N);
     baseRun(f, M, { x0: 0.0, depth: 1.67, h: 3.0, mat: M.oak, top: M.taj, hmat: M.black, segs: [{ w: 2.15, k: 'doors2' }, { w: 2.15, k: 'dr3' }, { w: 2.15, k: 'doors2' }] });
-    for (const y of [4.6, 6.1]) f.box(M.oakH, 0.1, y, 0, 6.35, y + 0.125, 1.0);
-    vase(f, M, 1.0, 3.0, 0.7, M.ceramicDark, 1.4); f.geo(new THREE.IcosahedronGeometry(0.5, 0), M.olive, 1.0, 4.5, 0.7, 0, 0, 0, 1, 1.2, 1);
-    books(f, M, 3.0, 4.725, 0.55, 6, [M.book, M.linen, M.charcoal]); basket(f, M, 5.2, 4.725, 0.5, 1.0, 0.7, 0.8);
-    vase(f, M, 1.2, 6.225, 0.5, M.pot, 0.8); vase(f, M, 4.6, 6.225, 0.5, M.terracotta, 0.7);
+    for (const y of [5.1, 6.6]) f.box(M.oakH, 0.1, y, 0, 6.35, y + 0.125, 1.0);
+    vase(f, M, 1.0, 3.0, 0.7, M.ceramicDark, 1.1); f.geo(new THREE.IcosahedronGeometry(0.42, 0), M.olive, 1.0, 4.45, 0.7, 0, 0, 0, 1, 1.1, 1);   // top 4.9, under the 5.1 shelf
+    books(f, M, 3.0, 5.225, 0.55, 6, [M.book, M.linen, M.charcoal]); basket(f, M, 5.2, 5.225, 0.5, 1.0, 0.7, 0.8);
+    vase(f, M, 1.2, 6.725, 0.5, M.pot, 0.8); vase(f, M, 4.6, 6.725, 0.5, M.terracotta, 0.7);
     basket(f, M, 4.5, 3.0, 0.8, 1.3, 0.5, 0.9);
     addColl(19.05, 31.8, 25.4, 33.5);
     art(F(34.2, 34.0, FACE_W), M, 0, 5.4, 0.02, 4.0, 3.0, M.art2, M.black);
@@ -461,8 +465,8 @@ export function furnish(B, M) {
     f.box(M.oakH, 0.02, 0.67, 0, 2.96, 0.8, 1.6);
     basket(f, M, 0.8, 0.8, 0.8, 0.9, 0.55, 0.8); f.box(M.linenWhite, 1.8, 0.8, 0.5, 2.6, 1.1, 1.2);
     faucet(f, M, 1.48, 3.55, 0.06, M.brass);
-    mirror(f, M, 1.7, 5.6, 0.02, 2.67, 4.0, M.brass, 0.45);
-    pendantCone(f, M, 0.6, 1.25, 6.8, 9.0, M.rattan, 0.45, 0.8);
+    mirror(f, M, 1.48, 5.5, 0.02, 1.9, 3.2, M.brass, 0.45);             // centred on the basin (x 0.65-2.31)
+    pendantCone(f, M, 2.95, 0.9, 6.8, 9.0, M.rattan, 0.45, 0.8);         // beside the mirror, clear of the frame
     LIGHTS.push([19.6, 6.2, 38.2, 4, 9, 'powder']);
     const t = F(18.93, 35.15, FACE_E); toilet(t, M, 1.4);   // plan A-2: toilet in the back (north) corner, ~11" clear of the vanity
     f.solid(0, 0, 2.96, 1.83);
@@ -496,20 +500,19 @@ export function furnish(B, M) {
     uppers(f, M, { x0: 2, segs: [3, 3, 3, 3], y0: 5.0, y1: 8.0, depth: 1.25, mat: M.cabinetPaint, style: 'flat', hmat: M.black });
     addColl(2.47, 28.7, 14.47, 30.7);
     // EV charger on west wall
-    const ev = BI(0.47, 40, FACE_E); ev.rbox(M.black, 0, 4.2, 0.2, 0.9, 1.3, 0.35, 0.1, 2); ev.geo(cyl(0.05, 0.05, 2.5, 8), M.black, 0.4, 3.0, 0.5, 0.3, 0, 0.4);
-    // wall-mounted bikes and a workbench instead of a parked car
-    for (const z of [31.4, 34.4]) { const k = F(0.9, z, FACE_E); for (const x of [-1.6, 1.6]) { k.geo(new THREE.TorusGeometry(1.15, 0.08, 8, 28), M.tire, x, 4.2, 0.4); k.geo(cyl(0.05, 0.05, 2.3, 6), M.steel, x * 0.5, 4.6, 0.4, 0, 0, 0.9); } k.geo(cyl(0.06, 0.06, 2.8, 6), M.carPaint, 0, 4.9, 0.4, 0, 0, PI / 2); k.box(M.black, -0.2, 5.7, 0.25, 0.4, 5.85, 0.55); }
-    const wb = BI(0.47, 42.0, FACE_E); wb.box(M.oakH, 0, 3.0, 0, 6.0, 3.2, 2.2); for (const x of [0.2, 5.6]) wb.box(M.black, x, 0, 0.2, x + 0.2, 3.0, 2.0); wb.box(M.oakH, 0, 0.8, 0.3, 6.0, 0.9, 2.0); wb.box(M.cabinetPaint, 0, 4.2, 0, 6.0, 7.0, 0.08);
+    const ev = BI(0.47, 45, FACE_E); ev.rbox(M.black, 0, 4.2, 0.2, 0.9, 1.3, 0.35, 0.1, 2); ev.geo(cyl(0.05, 0.05, 2.5, 8), M.black, 0.4, 3.0, 0.5, 0.3, 0, 0.4);
+    // workbench instead of a parked car
+    const wb = BI(0.47, 42.0, FACE_E); wb.box(M.oakH, 0, 3.0, 0, 6.0, 3.2, 2.2); for (const x of [0.2, 5.6]) wb.box(M.black, x, 0, 0.2, x + 0.2, 3.0, 2.0); wb.box(M.oakH, 0, 0.8, 0.3, 6.0, 0.9, 2.0); wb.box(M.oakH, 0, 4.2, 0, 6.0, 7.0, 0.08);   // plywood pegboard so the tools read as hung on it
     for (let i = 0; i < 9; i++) wb.box(M.black, 0.5 + i * 0.6, 5.0 + (i % 3) * 0.5, 0.08, 0.56 + i * 0.6, 5.6 + (i % 3) * 0.5, 0.2);
     addColl(0.47, 36.0, 2.7, 42.0);
-    const bins = F(16.7, 44.5); bins.rbox(M.charcoal, 0, 1.75, 0, 2.0, 3.5, 2.3, 0.1, 2); bins.rbox(M.blueFab, 0, 1.75, -2.5, 2.0, 3.5, 2.3, 0.1, 2); bins.solid(-1, -3.7, 1, 1.2);
+    const bins = F(17.0, 35.0);   // along the east wall, clear of the door to the garage hall (z 40.4-43.2) bins.rbox(M.charcoal, 0, 1.75, 0, 2.0, 3.5, 2.3, 0.1, 2); bins.rbox(M.blueFab, 0, 1.75, -2.5, 2.0, 3.5, 2.3, 0.1, 2); bins.solid(-1, -3.7, 1, 1.2);
     LIGHTS.push([9.0, 9.0, 38.0, 6, 18, 'garage']);
     for (const z of [33, 43]) { const l = F(9.2, z); l.box(M.bulb, -2, 9.9, -0.2, 2, 10.0, 0.2); }
   }
   // ================= PRIMARY BEDROOM
   {
     // 18" board & batten headboard wall (west wall)
-    const hb = BI(34.6, 19.05, FACE_E);
+    const hb = BI(34.6, 31.8, FACE_E);   // FACE_E runs local +x toward -z: origin at the north end, battens run z 31.8 -> 18.85
     for (let k = 1; k * 1.625 < 12.9; k++) hb.box(M.plaster, k * 1.625 - 0.0625, 0.42, 0, k * 1.625 + 0.0625, 9.0, 0.12);
     hb.box(M.plaster, 0, 8.75, 0, 12.95, 9.0, 0.14);
     const b = F(34.75, 25.5, FACE_E);
@@ -688,7 +691,7 @@ export function furnish(B, M) {
   // ================= BEDROOM HALL + GARAGE HALL
   {
     rug(F(42.0, 41.6), M.rugBlue, 13, 2.6);
-    art(F(46.0, 39.95, FACE_S), M, 0, 5.2, 0.02, 2.4, 1.8, M.art1, M.oak);
+    art(F(42.5, 39.95, FACE_S), M, 0, 5.2, 0.02, 2.4, 1.8, M.art1, M.oak);   // wall runs x 34.6-46.4; faces the Bedroom 1 door
     LIGHTS.push([42.0, 7.4, 41.6, 3, 10, 'hall']);
     rug(F(22.3, 41.9), M.rugJute, 5.5, 2.6);
   }
@@ -702,24 +705,10 @@ export function furnish(B, M) {
     
     // olive trees and planting
     const tree = (x, z, s = 1) => { const f = F(x, z); f.geo(cyl(0.25 * s, 0.4 * s, 7 * s, 10), M.trunk, 0, -0.6 + 3.5 * s, 0, 0.08, 0, 0.05); const R = mulberry(Math.round(x * 3 + z)); for (let i = 0; i < 40; i++) { const a = R() * PI * 2, rr = R() * 5 * s, y = 7 * s + R() * 5 * s; f.geo(new THREE.IcosahedronGeometry((0.9 + R() * 1.2) * s, 0), M.olive, Math.cos(a) * rr, y, Math.sin(a) * rr, R(), R(), R(), 1, 0.65, 1); } f.solid(-0.5, -0.5, 0.5, 0.5); };
-    tree(47.0, 61.0, 1.15); tree(58.0, 11.0, 1.1);   // front olive (front image) and side-yard olive
     const agave = (x, z, s = 1) => { const f = F(x, z); for (let i = 0; i < 12; i++) { const a = i * PI * 2 / 12; f.geo(new THREE.ConeGeometry(0.18 * s, 2.0 * s, 4), M.agave, Math.cos(a) * 0.35 * s, -0.6 + 0.8 * s, Math.sin(a) * 0.35 * s, Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9); } };
-    const grass = (x, z) => { const f = F(x, z); for (let i = 0; i < 18; i++) { const a = i * 2.4; f.geo(new THREE.ConeGeometry(0.05, 2.4, 3), M.olive, Math.cos(a) * 0.25, 0.6, Math.sin(a) * 0.25, Math.cos(a) * 0.35, 0, Math.sin(a) * 0.35); } };
-    // drought-tolerant front planting in decomposed granite (front image): agaves, lavender, grasses, sage, barrel cactus, boulders
-    const lav = M.lavender || (M.lavender = new THREE.MeshStandardMaterial({ color: 0x9a86b8, roughness: 1 }));
-    const sageM = M.sage || (M.sage = new THREE.MeshStandardMaterial({ color: 0x9aa58a, roughness: 1 }));
-    const rock = M.boulder || (M.boulder = new THREE.MeshStandardMaterial({ color: 0xb3aa9a, roughness: 1 }));
-    const mound = (x, z, r, mat, hs = 0.7) => F(x, z).geo(new THREE.IcosahedronGeometry(r, 1), mat, 0, -0.6 + r * hs * 0.6, 0, 0, 0, 0, 1, hs, 1);
-    const barrel = (x, z) => F(x, z).geo(new THREE.SphereGeometry(0.6, 12, 8), M.agave, 0, -0.35, 0, 0, 0, 0, 1, 0.9, 1);
-    const R = mulberry(77);
-    for (let k = 0; k < 44; k++) {
-      const x = k < 12 ? 19.5 + R() * 9.5 : 35.5 + R() * 28.5, z = (x > 33 ? 56.5 : 53.6) + R() * (x > 33 ? 12.5 : 15.5);
-      if (z > 68.8) continue;
-      [() => mound(x, z, 0.8 + R() * 0.4, lav), () => grass(x, z), () => mound(x, z, 0.7 + R() * 0.4, sageM), () => barrel(x, z)][k % 4]();
-    }
-    for (const [x, z, s2] of [[22.5, 60.0, 1.1], [37.5, 63.5, 1.0], [55.0, 65.0, 1.15], [60.5, 59.0, 1.0], [26.5, 55.6, 0.9], [41.0, 58.0, 0.9]]) agave(x, z, s2);
-    mound(41.0, 66.5, 1.6, rock, 0.6); mound(24.5, 66.0, 1.2, rock, 0.6);
-    for (const [x, z] of [[66.5, 30], [66.5, 38], [66.5, 46]]) agave(x, z, 0.9);
+    // front lawn with a couple of shrubs (no desert planting; no trees in the backyard)
+    const shrub = (x, z, r = 1.3) => { const f = F(x, z); f.geo(new THREE.IcosahedronGeometry(r, 2), M.plant, 0, -0.6 + r * 0.75, 0, 0, 0, 0, 1, 0.8, 1); f.geo(new THREE.IcosahedronGeometry(r * 0.7, 2), M.plant, r * 0.6, -0.6 + r * 0.6, 0.3, 0, 0, 0, 1, 0.8, 1); };
+    shrub(23.5, 55.0); shrub(46.0, 57.0);
     plant(F(34.0, 52.6), M, 0, 0, { h: 5, potR: 1.0, pot: M.terracotta });
   }
 }

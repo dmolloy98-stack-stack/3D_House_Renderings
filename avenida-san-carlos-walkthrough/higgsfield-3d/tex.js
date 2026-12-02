@@ -316,6 +316,7 @@ export function buildMaterials(maxAniso) {
   M.trim = std({ color: 0xf2f0ea, roughness: 0.7 });
   M.foundation = std({ color: 0xbdb8ae, roughness: 1 });
   M.grass = std({ map: T(grassTex(63), 12), roughness: 1 });
+  M.lawn = std({ map: T(grassTex(63), 12), roughness: 1 });   // real lawn (kept procedural: not swapped for the DG photo)
   M.concrete = std({ map: T(solidNoise('#cdc9c1', 64, { aMax: 0.08, specks: 6000 }), 10), roughness: 0.92 });
   M.asphalt = std({ map: T(solidNoise('#4a4b4d', 65, { aMax: 0.1, specks: 9000, speckCols: [hex('#6a6b6d'), hex('#2f3032')] }), 10), roughness: 0.95 });
   M.epoxy = std({ map: T(solidNoise('#a7a7a3', 66, { aMax: 0.06, specks: 12000, speckCols: [hex('#dedcd6'), hex('#5e5e5b'), hex('#8c8a84')] }), 6), roughness: 0.35 });

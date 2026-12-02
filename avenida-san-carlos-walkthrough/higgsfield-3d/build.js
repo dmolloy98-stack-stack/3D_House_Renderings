@@ -413,13 +413,12 @@ export function buildSite(B, M) {
   const g = (mat, x1, z1, x2, z2, y) => quad(B.site, mat, V(x1, y, z2), V(x2 - x1, 0, 0), V(0, 0, z1 - z2));
   // front yard per the city site plan SP-1: curb line 70-71 (about 21 ft from the front door), street beyond; no sidewalk
   const CURB = 70;
-  g(M.gravel, -120, -6.6, 190, CURB, -0.6);                   // lot ground: decomposed granite, no lawn (front image)
+  g(M.lawn || M.grass, -120, -6.6, 190, CURB, -0.6);          // lawn, front and back (client, Dec 2 2026)
   g(M.concrete, 1.0, 48.2, 18.0, CURB, -0.58);                // driveway
   box(B.site, M.concrete, -120, -0.62, CURB, 190, -0.45, CURB + 1);   // curb
   g(M.asphalt, -120, CURB + 1, 190, 130, -0.62);              // street
-  // light gravel walk from the porch to the curb (front image)
-  const walk = M.walkGravel || (M.walkGravel = new THREE.MeshStandardMaterial({ color: 0xe4ddcf, roughness: 1 }));
-  g(walk, 29.8, 55.25, 33.8, CURB, -0.585);
+  // front walk pavers from the porch to the curb, set in the lawn
+  for (let z = 55.6; z < CURB - 1.5; z += 2.6) box(B.site, M.paver, 30.0, -0.6, z, 33.6, -0.52, z + 2.1);
   // ---- backyard: hedge 40% closer than the city site plan (client, Dec 2 2026): patio edge to hedge face 6.7 -> 4.0 ft
   const EAST_PL = -5, HEDGE_Z = -4.3, DIAG = (z) => 3.91 + 0.9289 * (z + 59.47);   // angled property line x at plan z
   const hedgeMat = M.hedge || (M.hedge = new THREE.MeshStandardMaterial({ color: 0x4f6a3c, roughness: 0.95 }));
@@ -428,7 +427,7 @@ export function buildSite(B, M) {
   const sea = M.ocean || (M.ocean = new THREE.MeshLambertMaterial({ color: 0x2f6690, emissive: 0x0f2a40 }));   // matte so the dusk sky doesn't wash it out
   // patio apron (3 ft of pavers past the cover), then decomposed granite to the hedge
   g(M.paver, 0, -3, 34.6, 0, -0.57);
-  g(M.gravel, EAST_PL, HEDGE_Z, DIAG(HEDGE_Z), -3, -0.58);
+  // lawn from the paver apron to the hedge (the lot ground plane)
   // hedge: a trimmed box with a softened top, and a taller hedge along the angled property line
   const hedge = (x1, z1, x2, z2, h, w) => {
     const L = Math.hypot(x2 - x1, z2 - z1), a = Math.atan2(z2 - z1, x2 - x1);
