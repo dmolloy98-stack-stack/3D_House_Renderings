@@ -23,7 +23,10 @@ function front(f, mat, a, b, y0, y1, z, style = 'shaker', handle = 'none', hmat)
   const hz = z + (style === 'shaker' ? 0.1 : 0.08);
   if (handle === 'bar') { const L = Math.min(0.9, (b - a) * 0.45), cx = (a + b) / 2, cy = y1 - Math.min(0.25, (y1 - y0) / 2); f.box(hmat, cx - L / 2, cy - 0.015, hz, cx + L / 2, cy + 0.015, hz + 0.04); }
   if (handle === 'vl' || handle === 'vr') { const x = handle === 'vl' ? a + 0.15 : b - 0.15, L = Math.min(1.2, (y1 - y0) * 0.4); const cy = (y1 - y0) < 4 ? (y0 + y1) / 2 : y0 + 3.2; f.box(hmat, x - 0.015, cy - L / 2, hz, x + 0.015, cy + L / 2, hz + 0.04); }
-  if (handle === 'knob') { f.geo(sph(0.04, 10, 8), hmat, handle === 'knob' ? a + 0.15 : b - 0.15, y1 - 0.2, hz + 0.02); }
+  if (handle === 'knob') { f.geo(sph(0.04, 10, 8), hmat, a + 0.15, y1 - 0.2, hz + 0.02); }
+  // upper cabinets (doors above ~4 ft): hardware at the BOTTOM of the door, on the opening edge
+  if (handle === 'knobLowL' || handle === 'knobLowR') { f.geo(sph(0.04, 10, 8), hmat, handle === 'knobLowL' ? a + 0.15 : b - 0.15, y0 + 0.2, hz + 0.02); }
+  if (handle === 'barLow') { const L = Math.min(0.9, (b - a) * 0.45), cx = (a + b) / 2, cy = y0 + Math.min(0.25, (y1 - y0) / 2); f.box(hmat, cx - L / 2, cy - 0.015, hz, cx + L / 2, cy + 0.015, hz + 0.04); }
 }
 // base cabinet run with segments [{w, k}] k: door, doors2, dr2, dr3, pull, blank, open, dw, app
 function baseRun(f, M, { x0, depth = 2.0, h = 3.0, mat, top, topT = 0.125, segs, style = 'shaker', hmat, splash = 0, toe = 0.33, overhang = 0.08, noTop = false }) {
@@ -48,7 +51,7 @@ function baseRun(f, M, { x0, depth = 2.0, h = 3.0, mat, top, topT = 0.125, segs,
 }
 function uppers(f, M, { x0, segs, y0, y1, depth = 1.0, mat, style = 'shaker', hmat, glass = false, knob = true }) {
   let x = x0;
-  for (const w of segs) {
+  for (const [i, w] of segs.entries()) {
     const a = x, b = x + w;
     f.box(mat, a, y0, 0, b, y1, depth - 0.06, 'pz');
     if (glass) { // glass door with thin frame
@@ -58,7 +61,7 @@ function uppers(f, M, { x0, segs, y0, y1, depth = 1.0, mat, style = 'shaker', hm
       f.with(f.glassB).box(M.glass, a + fw, y0 + fw, z + 0.02, b - fw, y1 - fw, z + 0.04);
       for (const yy of [y0 + (y1 - y0) / 3, y0 + 2 * (y1 - y0) / 3]) f.box(M.glass === mat ? mat : mat, a + 0.05, yy, 0.05, b - 0.05, yy + 0.04, depth - 0.1);
       f.geo(sph(0.035, 8, 6), hmat, b - 0.18, y0 + 0.25, depth + 0.03);
-    } else front(f, mat, a, b, y0, y1, depth - 0.06, style, knob ? 'knob' : 'none', hmat);
+    } else front(f, mat, a, b, y0, y1, depth - 0.06, style, knob ? (i % 2 ? 'knobLowL' : 'knobLowR') : 'none', hmat);   // pairs: knobs at the meeting edges
     x = b;
   }
   return x;
@@ -261,7 +264,7 @@ export function furnish(B, M) {
     // panel-ready fridge/freezer with stacked uppers
     f.box(M.oak, 4.08, 0, 0, 8.08, 9.0, 2.0, 'pz');
     front(f, M.oak, 4.08, 5.5, 0.4, 7.5, 1.94, 'shaker', 'vr', M.brass); front(f, M.oak, 5.5, 8.08, 0.4, 7.5, 1.94, 'shaker', 'vl', M.brass);
-    front(f, M.oak, 4.08, 5.5, 7.5, 9.0, 1.94, 'shaker', 'bar', M.brass); front(f, M.oak, 5.5, 8.08, 7.5, 9.0, 1.94, 'shaker', 'bar', M.brass);
+    front(f, M.oak, 4.08, 5.5, 7.5, 9.0, 1.94, 'shaker', 'barLow', M.brass); front(f, M.oak, 5.5, 8.08, 7.5, 9.0, 1.94, 'shaker', 'barLow', M.brass);
     baseRun(f, M, { x0: 8.2, mat: M.oak, top: M.taj, hmat: M.brass, segs: [{ w: 1.625, k: 'dr3' }, { w: 1.625, k: 'door', h: 'vr' }, { w: 1.625, k: 'door', h: 'vl' }, { w: 1.625, k: 'door', h: 'vr' }, { w: 1.625, k: 'dr3' }, { w: 2.0, k: 'blank' }] });
     f.box(M.taj, 8.2, 3.0, 0, 18.03, 4.6, 0.05);
     uppers(f, M, { x0: 8.2, segs: [1.54, 1.54, 1.54, 1.54, 1.54, 1.54], y0: 4.6, y1: 8.6, depth: 1.08, mat: M.cabinetPaint, hmat: M.brass, glass: true });
@@ -293,10 +296,18 @@ export function furnish(B, M) {
     f.box(M.applianceGlass, 8.0, 2.0, 2.6, 9.9, 2.75, 2.64);
     // three counter stools on the living side
     for (const x of [2.1, 5.0, 7.9]) { const s = F(9.12 + 2.1, 12.75 + x, FACE_W); stool(s, M, M.boucle); }
-    // semi-flush brass mounts over island (11' ceiling)
-    for (const z of [14.6, 17.75, 20.9]) {
-      const p = F(7.85, z); p.geo(cyl(0.02, 0.02, 0.7), M.brass, 0, 10.65, 0); p.geo(cyl(0.38, 0.38, 0.9, 24, true), M.brass, 0, 9.85, 0); p.geo(cyl(0.36, 0.36, 0.05, 20), M.bulb, 0, 9.45, 0);
-      LIGHTS.push([7.85, 9.2, z, 14, 18, 'kitchen']);
+    // three 'Kurt' flush mounts over the island (per the plan and spec sheet): 4.75" flat canopy, slim 3" aged-brass
+    // cylinder, 6.25" overall, flush to the 11' ceiling. No stem, not a pendant, not a drum.
+    for (const z of [14.75, 17.75, 20.75]) {
+      const p = F(8.45, z), C = 11.0, rc = 4.75 / 24, rb = 3.0 / 24, H = 6.25 / 12, tc = 0.045;
+      p.geo(cyl(rc, rc, tc, 32), M.brass, 0, C - tc / 2, 0);                       // canopy plate
+      p.geo(cyl(rb, rb, H - tc, 32, true), M.brass, 0, C - tc - (H - tc) / 2, 0);   // body, open at the bottom
+      for (let r = 0; r < 4; r++) for (let k = 0; k < 24; k++) {                   // 4 staggered rows of perforations near the rim
+        const a = 2 * PI * k / 24 + (r % 2) * PI / 24;
+        p.geo(sph(0.011, 5, 4), M.bulb, (rb + 0.002) * Math.cos(a), C - H + 0.03 + r * 0.027, (rb + 0.002) * Math.sin(a));
+      }
+      p.geo(cyl(rb * 0.97, rb * 0.97, 0.01, 24), M.bulb, 0, C - H + 0.12, 0);       // recessed glowing lamp
+      LIGHTS.push([8.45, 10.3, z, 14, 18, 'kitchen']);
     }
     // bowl on island
     f.geo(new THREE.SphereGeometry(0.55, 20, 10, 0, PI * 2, PI / 2, PI / 2), M.ceramicDark, 6.0, 3.55, 0.6);
@@ -304,9 +315,12 @@ export function furnish(B, M) {
   }
   // ================= NOOK dining
   {
-    const t = F(8.0, 4.9); rug(t, M.rugJute, 8.5, 11); // under table
-    const tb = F(8.0, 4.9, FACE_E); table(tb, M, { w: 3.6, d: 7.5, h: 2.5, top: M.oak });
-    for (const z of [-2.2, 0, 2.2]) { barrelChair(F(8.0 - 2.55, 4.9 + z, FACE_E), M, { mat: M.boucle, legMat: M.oak }); barrelChair(F(8.0 + 2.55, 4.9 + z, FACE_W), M, { mat: M.boucle, legMat: M.oak }); }
+    const t = F(8.0, 4.9); rug(t, M.rugJute, 11, 8.5); // under table
+    const tb = F(8.0, 4.9); table(tb, M, { w: 6.0, d: 3.2, h: 2.5, top: M.oak });   // x 5.0-11.0, z 3.3-6.5
+    // chairs sit outside the table top with ~2" clearance (chair reaches 0.83' in front of its centre); never inside the table
+    const ch = (x, z, r) => barrelChair(F(x, z, r), M, { mat: M.boucle, legMat: M.oak });
+    for (const x of [6.5, 9.5]) { ch(x, 3.3 - 1.0, 0); ch(x, 6.5 + 1.0, PI); }
+    ch(5.0 - 1.0, 4.9, FACE_E); ch(11.0 + 1.0, 4.9, FACE_W);
     vase(tb, M, 0, 2.5, 0, M.pot, 1.0); tb.geo(new THREE.IcosahedronGeometry(0.5, 0), M.olive, 0, 3.9, 0, 0.3, 0.2, 0, 1, 1.4, 1);
     // empire shade chandelier over table
     const c = F(8.0, 4.9);
