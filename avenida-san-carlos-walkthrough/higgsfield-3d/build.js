@@ -100,10 +100,9 @@ export function rounded(w, h, d, r, seg = 2) {
 
 // ---------- wall finishes from the rooms they face
 function extFinish(x, z, nx, nz) {
-  if (nz > 0.5 && x > 18.3 && x < 29.6 && z > 52) return 'stone';          // entry/laundry front bay
-  if (nx < -0.5 && z > 49.5 && x > 29 && x < 29.6) return 'stone';
-  if (nz > 0.5 && x > 34 && z > 54) return 'extBB';                          // bedroom wing front
-  if (nz < -0.5 && z < 19 && x > 34) return 'extBB';                         // primary terrace wall
+  // per the front image: smooth white stucco everywhere; stone only on the garage block (front face and its west return)
+  if (nz > 0.5 && x < 18.5 && z > 47.5 && z < 48.5) return 'stone';
+  if (nx < -0.5 && x < 0.5 && z > 40) return 'stone';
   return 'stucco';
 }
 function faceFinish(x, z, nx, nz, y) {
@@ -215,13 +214,8 @@ function buildOpening(B, M, w, op, alongX, T0, T1) {
   };
   if (type === 'window' || type === 'window2') {
     frameAndGlass(sill, head, f, t);
-    // grids: black windows with grids (board), 2 wide x 3 high lites per sash
-    const sashes = type === 'window2' ? 2 : 1, sw = (t - f) / sashes;
-    for (let s = 0; s < sashes; s++) {
-      const a0 = f + s * sw, a1 = a0 + sw;
-      if (s > 0) bx(B.shell, M.frame, a0 - 0.06, sill, tm - fd / 2, a0 + 0.06, head, tm + fd / 2);
-      if (head - sill > 3) { for (const k of [1, 2]) { const y = sill + (head - sill) * k / 3; bx(B.shell, M.frame, a0, y - 0.03, tm - 0.05, a1, y + 0.03, tm + 0.05); } bx(B.shell, M.frame, (a0 + a1) / 2 - 0.03, sill, tm - 0.05, (a0 + a1) / 2 + 0.03, head, tm + 0.05); }
-    }
+    // black frames, clear glass, no grids (front image); a two-sash unit keeps its centre mullion
+    if (type === 'window2') { const a0 = (f + t) / 2; bx(B.shell, M.frame, a0 - 0.06, sill, tm - fd / 2, a0 + 0.06, head, tm + fd / 2); }
     extTrim();
   } else if (type === 'slider' || type === 'slider2' || type === 'sidelite') {
     const half = (f + t) / 2;
@@ -295,15 +289,11 @@ function buildOpening(B, M, w, op, alongX, T0, T1) {
     for (const s of [-1, 1]) { const tt = s < 0 ? T0 : T1; const tA = s < 0 ? tt - 0.06 : tt, tB = s < 0 ? tt : tt + 0.06; box(B.trim, M.trim, tA, 0, f - 0.25, tB, head + 0.25, f); box(B.trim, M.trim, tA, 0, t, tB, head + 0.25, t + 0.25); box(B.trim, M.trim, tA, head, f - 0.25, tB, head + 0.25, t + 0.25); }
     addColl(xs, 25.6, xs + 0.15, 28.6);
   } else if (type === 'garage') {
-    // shaker style garage door with windows above (closed)
-    const tt = tm + 0.05;
-    bx(B.shell, M.garageDoor, f, 0, tt, t, head, tt + 0.15);
-    const cols = 4, rows = 4, pw = (t - f) / cols, ph = head / rows;
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const a0 = f + c * pw + 0.25, a1 = a0 + pw - 0.5, y0 = r * ph + 0.25, y1 = y0 + ph - 0.5;
-      if (r === rows - 1) { bx(B.shell, M.applianceGlass, a0, y0, tt + 0.15, a1, y1, tt + 0.17); }
-      else { bx(B.shell, M.garageDoor, a0, y0, tt + 0.15, a1, y1, tt + 0.2); for (let k = 1; k < 4; k++) bx(B.shell, M.garageDoor, a0 + (a1 - a0) * k / 4 - 0.02, y0, tt + 0.2, a0 + (a1 - a0) * k / 4 + 0.02, y1, tt + 0.22); }
-    }
+    // stained horizontal wood-plank garage door, no windows (front image)
+    const tt = tm + 0.05, gw = M.garageWood || (M.garageWood = new THREE.MeshStandardMaterial({ color: 0x6f4d34, roughness: 0.7 }));
+    bx(B.shell, gw, f, 0, tt, t, head, tt + 0.15);
+    for (let y = 0.5; y < head - 0.1; y += 0.5) bx(B.shell, M.darkWood, f, y - 0.015, tt + 0.15, t, y + 0.015, tt + 0.165);
+    for (const y of [2, 4, 6]) bx(B.shell, M.black, f, y - 0.02, tt + 0.15, t, y + 0.02, tt + 0.17);
     extTrim();
     const [X1, , Z1] = P(f, T0, 0), [X2, , Z2] = P(t, T1, 0); addColl(X1, Z1, X2, Z2);
   }
@@ -389,15 +379,30 @@ function hipRoof(B, M, x1, z1, x2, z2, e, pitch) {
   quad(B.roof, M.soffit, V(x1, e - fh, z1), V(x2 - x1, 0, 0), V(0, 0, z2 - z1));
 }
 export function buildRoof(B, M) {
-  hipRoof(B, M, -1.3, -1.3, 35.6, 28.6, 11.7, 0.36);
-  hipRoof(B, M, -1.3, 28.3, 34.4, 54.3, 10.2, 0.36);
-  hipRoof(B, M, 33.7, 24.4, 66.1, 56.6, 9.7, 0.36);
-  hipRoof(B, M, 33.4, 17.2, 51.2, 33.0, 9.7, 0.36);
-  // patio post + beams (stucco)
-  box(B.shell, M.stucco, 33.9, 0, 0, 34.5, 11.7, 0.6);
-  box(B.shell, M.stucco, 16.0, 10.2, 0, 34.5, 11.7, 0.5);
-  box(B.shell, M.stucco, 33.9, 10.2, 0, 34.5, 11.7, 9.3);
-  box(B.shell, M.stucco, 15.6, 0, 0, 16.0, 11.7, 0.47);
+  // flat TPO roof behind parapets (sheet A-3): zone A (kitchen, living, garage, foyer) parapet 13.33', zone B (bedrooms,
+  // laundry, porch) 11.5'. The exterior walls in plan.js run up to these heights; here are the roof decks and parapet steps.
+  const ZA = 13.33, ZB = 11.5, s = M.stucco;
+  const tpo = M.tpo || (M.tpo = new THREE.MeshStandardMaterial({ color: 0xcfcdc6, roughness: 0.9 }));
+  const [sx1, sz1, sx2, sz2] = SKYLIGHT;
+  // zone A deck, cut around the 4040 skylight
+  box(B.roof, tpo, 0.2, 12.3, 0.2, sx1, 12.6, 48.0); box(B.roof, tpo, sx2, 12.3, 0.2, 34.4, 12.6, 48.0);
+  box(B.roof, tpo, sx1, 12.3, 0.2, sx2, 12.6, sz1); box(B.roof, tpo, sx1, 12.3, sz2, sx2, 12.6, 48.0);
+  box(B.roof, s, sx1 - 0.3, 10.5, sz1 - 0.3, sx2 + 0.3, 12.8, sz1); box(B.roof, s, sx1 - 0.3, 10.5, sz2, sx2 + 0.3, 12.8, sz2 + 0.3);
+  box(B.roof, s, sx1 - 0.3, 10.5, sz1, sx1, 12.8, sz2); box(B.roof, s, sx2, 10.5, sz1, sx2 + 0.3, 12.8, sz2);
+  quad(B.roof, M.skylight || M.glass, V(sx1, 12.75, sz2), V(sx2 - sx1, 0, 0), V(0, 0, sz1 - sz2));
+  // zone A parapet steps above the lower roof: along the entry/bedroom side (x 34.2) and across the front (z 47.7)
+  box(B.roof, s, 34.2, 9.5, 39.85, 34.6, ZA, 48.2); box(B.roof, s, 18.45, 9.5, 47.7, 34.6, ZA, 48.2);
+  // zone B decks: bedroom wing, laundry bay, front porch
+  box(B.roof, tpo, 34.6, 10.3, 18.6, 50.1, 10.6, 55.0); box(B.roof, tpo, 50.1, 10.3, 25.1, 64.5, 10.6, 52.8); box(B.roof, tpo, 50.1, 10.3, 52.8, 59.0, 10.6, 55.0);
+  box(B.roof, tpo, 18.7, 10.3, 48.2, 29.3, 10.6, 52.8); box(B.roof, tpo, 29.05, 10.3, 48.2, 34.4, 10.6, 55.0);
+  // covered porch: flat roof edge band carrying the zone B parapet line across the open front and side
+  box(B.roof, s, 29.05, 9.5, 54.9, 34.15, ZB, 55.25); box(B.roof, s, 29.05, 9.5, 53.0, 29.5, ZB, 55.25);
+  box(B.roof, M.black, 29.5, 9.42, 50.15, 34.15, 9.5, 55.25);   // dark entry canopy soffit edge (front image)
+  // patio post + beams (stucco), carried up to the zone A parapet; the patio sits under the flat roof
+  box(B.shell, M.stucco, 33.9, 0, 0, 34.5, 13.33, 0.6);
+  box(B.shell, M.stucco, 16.0, 10.2, 0, 34.5, 13.33, 0.5);
+  box(B.shell, M.stucco, 33.9, 10.2, 0, 34.5, 13.33, 9.3);
+  box(B.shell, M.stucco, 15.6, 0, 0, 16.0, 13.33, 0.47);
   addColl(33.9, 0, 34.5, 0.6);
   // porch post
   box(B.shell, M.stone, 34.6 - 0.01, 0, 54.4, 34.6 + 0.01, 0.01, 54.5);
@@ -406,17 +411,17 @@ export function buildRoof(B, M) {
 // ---------- site
 export function buildSite(B, M) {
   const g = (mat, x1, z1, x2, z2, y) => quad(B.site, mat, V(x1, y, z2), V(x2 - x1, 0, 0), V(0, 0, z1 - z2));
-  g(M.grass, -120, -9.3, 190, 98, -0.6);
-  g(M.concrete, -0.5, 48.2, 18.9, 88, -0.58);                 // driveway
-  g(M.concrete, -30, 88, 120, 93, -0.58);                    // sidewalk
-  g(M.asphalt, -120, 94, 190, 130, -0.62);                   // street
-  box(B.site, M.concrete, -120, -0.62, 93, 190, -0.45, 94);  // curb
-  // front walk pavers from porch to sidewalk
-  for (let z = 55.5; z < 88; z += 2.6) box(B.site, M.paver, 30.0, -0.6, z, 33.6, -0.52, z + 2.1);
-  // planting beds along the front
-  g(M.gravel, 18.9, 53.0, 29.3, 58, -0.585); g(M.mulch, 34.6, 55.3, 65, 59.5, -0.585); g(M.gravel, 64.8, 22, 69, 59.5, -0.585);
-  // ---- backyard, from the city site plan (SP-1): hedge 7 ft past the patio edge, slope and ocean view beyond
-  const EAST_PL = -5, HEDGE_Z = -7, DIAG = (z) => 3.91 + 0.9289 * (z + 59.47);   // angled property line x at plan z
+  // front yard per the city site plan SP-1: curb line 70-71 (about 21 ft from the front door), street beyond; no sidewalk
+  const CURB = 70;
+  g(M.gravel, -120, -6.6, 190, CURB, -0.6);                   // lot ground: decomposed granite, no lawn (front image)
+  g(M.concrete, 1.0, 48.2, 18.0, CURB, -0.58);                // driveway
+  box(B.site, M.concrete, -120, -0.62, CURB, 190, -0.45, CURB + 1);   // curb
+  g(M.asphalt, -120, CURB + 1, 190, 130, -0.62);              // street
+  // light gravel walk from the porch to the curb (front image)
+  const walk = M.walkGravel || (M.walkGravel = new THREE.MeshStandardMaterial({ color: 0xe4ddcf, roughness: 1 }));
+  g(walk, 29.8, 55.25, 33.8, CURB, -0.585);
+  // ---- backyard: hedge 40% closer than the city site plan (client, Dec 2 2026): patio edge to hedge face 6.7 -> 4.0 ft
+  const EAST_PL = -5, HEDGE_Z = -4.3, DIAG = (z) => 3.91 + 0.9289 * (z + 59.47);   // angled property line x at plan z
   const hedgeMat = M.hedge || (M.hedge = new THREE.MeshStandardMaterial({ color: 0x4f6a3c, roughness: 0.95 }));
   const brush = M.brush || (M.brush = new THREE.MeshStandardMaterial({ color: 0x6b7552, roughness: 1 }));
   const town = M.town || (M.town = new THREE.MeshStandardMaterial({ color: 0x9a9878, roughness: 1 }));

@@ -123,7 +123,7 @@ async function init() {
 
   // ---------- walk camera
   const SPOTS = {
-    front: [31.6, 74, 0], entry: [31.2, 48.6, 0.08], gallery: [30.6, 39.0, 0.2], living: [21.0, 25.6, -0.62], kitchen: [13.2, 24.2, Math.PI / 4 + 0.35],
+    front: [31.6, 66, 0], entry: [31.2, 48.6, 0.08], gallery: [30.6, 39.0, 0.2], living: [21.0, 25.6, -0.62], kitchen: [13.2, 24.2, Math.PI / 4 + 0.35],
     nook: [14.4, 11.8, Math.PI / 4 + 0.2], patio: [32.6, 7.8, 1.25], powder: [24.7, 38.6, Math.PI / 2], laundry: [22.2, 45.0, Math.PI], mud: [24.8, 41.9, Math.PI / 2],
     garage: [16.2, 45.6, Math.PI / 4 + 0.15], primary: [45.4, 30.6, 0.95], closet: [43.0, 33.4, 2.6], pbath: [51.4, 29.9, -1.75], wc: [58.8, 34.2, -Math.PI / 2],
     hall: [35.4, 41.6, -Math.PI / 2], hbath: [51.3, 37.4, -2.2], bed1: [43.4, 53.6, 1.25], bed2: [48.2, 45.0, -2.6], bath2: [59.9, 48.8, -1.1], porch: [31.8, 54.2, 0], deck: [41.5, 16.0, Math.PI],
@@ -245,8 +245,8 @@ async function init() {
     const back = !r && walk.z < 0; const key = (r ? r.id : back ? 'back' : 'none') + mode; if (key === lastKey) return; lastKey = key; lastRoom = r;
     const name = $('#roomName'), meta = $('#roomMeta'), notes = $('#roomNotes');
     if (mode === 'doll' && !r) { name.textContent = 'Dollhouse'; meta.textContent = 'Drag to orbit · pinch or scroll to zoom · tap a room to step in'; notes.innerHTML = ''; return; }
-    if (back && mode !== 'doll') { name.textContent = 'Backyard'; meta.textContent = 'Hedge 7\' past the patio · natural slope and ocean view beyond'; notes.innerHTML = '<li>Decomposed granite strip to a trimmed hedge</li><li>Ocean view over the hedge</li>'; return; }
-    if (!r) { name.textContent = 'Front Yard'; meta.textContent = '200 Avenida San Carlos · San Clemente, CA'; notes.innerHTML = '<li>Smooth stucco in Snow Omega, painted board & batten</li><li>El Dorado Casablanca stone, clean grout lines</li><li>Black windows with grids, black standing seam roof</li>'; return; }
+    if (back && mode !== 'doll') { name.textContent = 'Backyard'; meta.textContent = 'Hedge 4\' past the patio · natural slope and ocean view beyond'; notes.innerHTML = '<li>Decomposed granite strip to a trimmed hedge</li><li>Ocean view over the hedge</li>'; return; }
+    if (!r) { name.textContent = 'Front Yard'; meta.textContent = '200 Avenida San Carlos · San Clemente, CA'; notes.innerHTML = '<li>Smooth white stucco (Snow Omega), flat roof with parapets</li><li>El Dorado stone on the garage, stained wood plank garage door</li><li>Black windows, no grids · drought-tolerant planting</li>'; return; }
     name.textContent = r.name;
     const q = r.rects[0]; const w = q[2] - q[0], d = q[3] - q[1];
     meta.textContent = (r.clg ? `${fmtFt(r.clg)} CLG · ` : '') + `${fmtFt(w)} × ${fmtFt(d)}`;

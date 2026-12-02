@@ -320,7 +320,7 @@ export function buildMaterials(maxAniso) {
   M.asphalt = std({ map: T(solidNoise('#4a4b4d', 65, { aMax: 0.1, specks: 9000, speckCols: [hex('#6a6b6d'), hex('#2f3032')] }), 10), roughness: 0.95 });
   M.epoxy = std({ map: T(solidNoise('#a7a7a3', 66, { aMax: 0.06, specks: 12000, speckCols: [hex('#dedcd6'), hex('#5e5e5b'), hex('#8c8a84')] }), 6), roughness: 0.35 });
   M.mulch = std({ color: 0x5b4636, roughness: 1 });
-  M.gravel = std({ map: T(solidNoise('#d8d2c5', 67, { aMax: 0.1, specks: 15000, speckCols: [hex('#a89f8f'), hex('#f2ede3'), hex('#8d8578')] }), 6), roughness: 1 });
+  M.gravel = std({ map: T(solidNoise('#d3c4a6', 67, { aMax: 0.1, specks: 15000, speckCols: [hex('#a89f8f'), hex('#f2ede3'), hex('#8d8578')] }), 6), roughness: 1 });
   M.garageDoor = std({ color: 0xc9bfae, roughness: 0.6 });
   M.fence = std({ map: T(woodGrain('#8a6a4c', 68, 256, false), 3), roughness: 0.8 });
 

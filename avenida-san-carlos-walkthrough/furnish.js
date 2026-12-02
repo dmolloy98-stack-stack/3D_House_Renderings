@@ -29,11 +29,33 @@ function front(f, mat, a, b, y0, y1, z, style = 'shaker', handle = 'none', hmat)
   if (handle === 'barLow') { const L = Math.min(0.9, (b - a) * 0.45), cx = (a + b) / 2, cy = y0 + Math.min(0.25, (y1 - y0) / 2); f.box(hmat, cx - L / 2, cy - 0.015, hz, cx + L / 2, cy + 0.015, hz + 0.04); }
 }
 // base cabinet run with segments [{w, k}] k: door, doors2, dr2, dr3, pull, blank, open, dw, app
-function baseRun(f, M, { x0, depth = 2.0, h = 3.0, mat, top, topT = 0.125, segs, style = 'shaker', hmat, splash = 0, toe = 0.33, overhang = 0.08, noTop = false }) {
+// a slab with rectangular holes cut through it (holes: [[xa, xb, za, zb]], non-overlapping in x)
+function cutSlab(f, mat, xa, xb, za, zb, ya, yb, holes, skip = '') {
+  const xs = [xa, xb]; for (const h of holes) xs.push(h[0], h[1]); xs.sort((p, q) => p - q);
+  for (let i = 0; i < xs.length - 1; i++) {
+    const p = xs[i], q = xs[i + 1]; if (q - p < 1e-4) continue;
+    const h = holes.find(o => o[0] <= p + 1e-4 && o[1] >= q - 1e-4);
+    if (!h) { f.box(mat, p, ya, za, q, yb, zb, skip); continue; }
+    if (h[2] > za + 1e-4) f.box(mat, p, ya, za, q, yb, h[2], skip);
+    if (h[3] < zb - 1e-4) f.box(mat, p, ya, h[3], q, yb, zb, skip);
+  }
+}
+// undermount basin under a hole [xa, xb, za, zb]: walls, floor and drain hang below the top at yTop
+function basin(f, M, [xa, xb, za, zb], yTop, deep = 0.5, mat = M.porcelainWhite) {
+  const t = 0.03, yb = yTop - deep;
+  f.box(mat, xa, yb, za, xb, yb + t, zb);
+  f.box(mat, xa, yb, za, xa + t, yTop, zb); f.box(mat, xb - t, yb, za, xb, yTop, zb);
+  f.box(mat, xa, yb, za, xb, yTop, za + t); f.box(mat, xa, yb, zb - t, xb, yTop, zb);
+  f.geo(cyl(0.07, 0.07, 0.012, 16), M.steel, (xa + xb) / 2, yb + t + 0.006, (za + zb) / 2);
+}
+function baseRun(f, M, { x0, depth = 2.0, h = 3.0, mat, top, topT = 0.125, segs, style = 'shaker', hmat, splash = 0, toe = 0.33, overhang = 0.08, noTop = false, sinks = [] }) {
   let x = x0;
   const x1 = x0 + segs.reduce((s, q) => s + q.w, 0);
   f.box(M.darkWood, x0, 0, 0, x1, toe, depth - 0.3);
-  f.box(mat, x0, toe, 0, x1, h - topT, depth - 0.06, 'pz');
+  // sinks: [{x, w, z0, z1}] -> hole through the top, carcass lowered under it so the basin shows
+  const holes = sinks.map(k => [k.x - k.w / 2, k.x + k.w / 2, k.z0, k.z1]), SD = 0.55;
+  if (holes.length) { f.box(mat, x0, toe, 0, x1, h - topT - SD, depth - 0.06, 'pz'); cutSlab(f, mat, x0, x1, 0, depth - 0.06, h - topT - SD, h - topT, holes, 'pz'); }
+  else f.box(mat, x0, toe, 0, x1, h - topT, depth - 0.06, 'pz');
   for (const s of segs) {
     const a = x, b = x + s.w, y0 = toe, y1 = h - topT;
     if (s.k === 'door') front(f, mat, a, b, y0, y1, depth - 0.06, style, s.h || 'vr', hmat);
@@ -45,7 +67,8 @@ function baseRun(f, M, { x0, depth = 2.0, h = 3.0, mat, top, topT = 0.125, segs,
     else if (s.k === 'bev') { f.box(M.steel, a, y0, depth - 0.06, b, y1, depth); f.box(M.applianceGlass, a + 0.1, y0 + 0.15, depth, b - 0.1, y1 - 0.12, depth + 0.01); f.box(M.steel, b - 0.2, y0 + 0.5, depth + 0.01, b - 0.16, y1 - 0.5, depth + 0.07); }
     x = b;
   }
-  if (!noTop) f.box(top, x0, h - topT, 0, x1, h, depth + overhang);
+  if (!noTop) cutSlab(f, top, x0, x1, 0, depth + overhang, h - topT, h, holes);
+  for (const hl of holes) basin(f, M, hl, h - topT + 0.002, SD - 0.02);
   if (splash) f.box(top, x0, h, 0, x1, h + splash, 0.06);
   return x1;
 }
@@ -145,8 +168,8 @@ function art(f, M, x, y, z, w, h, mat, frame = M.oak) { // on a wall, facing +z
   f.box(frame, x - w / 2 - 0.08, y - h / 2 - 0.08, z, x + w / 2 + 0.08, y + h / 2 + 0.08, z + 0.1);
   f.geo(new THREE.PlaneGeometry(w, h), mat, x, y, z + 0.105);
 }
-function toilet(f, M) { // back against wall at z=0, facing +z
-  f.rbox(M.porcelainWhite, 0, 2.4, 0.38, 1.6, 1.15, 0.55, 0.12, 3);
+function toilet(f, M, tw = 1.6) { // back against wall at z=0, facing +z; tw = tank width
+  f.rbox(M.porcelainWhite, 0, 2.4, 0.38, tw, 1.15, 0.55, 0.12, 3);
   f.geo(cyl(0.55, 0.42, 1.25, 24), M.porcelainWhite, 0, 0.62, 1.25, 0, 0, 0, 1, 1, 1.3);
   f.geo(cyl(0.62, 0.62, 0.09, 24), M.porcelainWhite, 0, 1.3, 1.3, 0, 0, 0, 1, 1, 1.32);
   f.rbox(M.porcelainWhite, 0, 0.85, 0.75, 0.9, 1.1, 0.7, 0.15, 2);
@@ -429,17 +452,19 @@ export function furnish(B, M) {
   }
   // ================= POWDER: floating dolomite slab sink, oak shelf, brass mirror, woven pendant
   {
-    const f = BI(18.93, 39.55, FACE_E);
-    f.box(M.dolomite, 0.02, 2.25, 0, 2.96, 3.25, 1.83);
+    const f = BI(18.93, 39.65, FACE_E);   // plan A-2: vanity fills the south end of the west wall (z 36.7-39.65)
+    const ph = [0.65, 2.31, 0.4, 1.4];   // integrated basin carved into the slab
+    f.box(M.dolomite, 0.02, 2.25, 0, 2.96, 2.7, 1.83);
+    cutSlab(f, M.dolomite, 0.02, 2.96, 0, 1.83, 2.7, 3.25, [ph]);
+    basin(f, M, ph, 3.252, 0.55, M.dolomite);
     f.box(M.dolomite, 0.4, 3.25, 0, 2.6, 3.75, 0.08); // 6" slab splash
-    f.box(M.dolomite, 0.65, 3.0, 0.4, 2.31, 3.255, 1.4);
     f.box(M.oakH, 0.02, 0.67, 0, 2.96, 0.8, 1.6);
     basket(f, M, 0.8, 0.8, 0.8, 0.9, 0.55, 0.8); f.box(M.linenWhite, 1.8, 0.8, 0.5, 2.6, 1.1, 1.2);
     faucet(f, M, 1.48, 3.55, 0.06, M.brass);
     mirror(f, M, 1.7, 5.6, 0.02, 2.67, 4.0, M.brass, 0.45);
     pendantCone(f, M, 0.6, 1.25, 6.8, 9.0, M.rattan, 0.45, 0.8);
     LIGHTS.push([19.6, 6.2, 38.2, 4, 9, 'powder']);
-    const t = F(18.93, 35.2, FACE_E); toilet(t, M);
+    const t = F(18.93, 35.15, FACE_E); toilet(t, M, 1.4);   // plan A-2: toilet in the back (north) corner, ~11" clear of the vanity
     f.solid(0, 0, 2.96, 1.83);
     art(F(25.4, 35.4, FACE_W), M, 0, 5.2, 0.02, 1.4, 1.9, M.art3, M.oak);
   }
@@ -535,9 +560,9 @@ export function furnish(B, M) {
   // ================= PRIMARY BATH
   {
     const v = BI(64.3, 25.45, FACE_W); // 7' white oak micro shaker vanity
-    baseRun(v, M, { x0: 0, depth: 1.83, h: 3.0, mat: M.oak, top: M.calacatta, hmat: M.brass, segs: [{ w: 3.42, k: 'dr3' }, { w: 3.42, k: 'dr3' }] });
+    baseRun(v, M, { x0: 0, depth: 1.83, h: 3.0, mat: M.oak, top: M.calacatta, hmat: M.brass, segs: [{ w: 3.42, k: 'dr3' }, { w: 3.42, k: 'dr3' }], sinks: [1.71, 5.13].map(x => ({ x, w: 1.6, z0: 0.45, z1: 1.4 })) });
     v.box(M.calacatta, 0, 3.0, 0, 6.84, 3.54, 0.08);
-    for (const x of [1.71, 5.13]) { v.box(M.porcelainWhite, x - 0.8, 2.86, 0.5, x + 0.8, 3.005, 1.4); faucet(v, M, x, 3.35, 0.08, M.brass); }
+    for (const x of [1.71, 5.13]) faucet(v, M, x, 3.35, 0.08, M.brass);   // wall-mounted, over the undermount basins
     mirror(v, M, 3.42, 5.7, 0.02, 5.33, 3.33, M.brass, 1.2);
     for (const x of [0.25, 6.59]) { v.box(M.brass, x - 0.05, 4.9, 0.0, x + 0.05, 6.4, 0.12); v.geo(cyl(0.12, 0.12, 0.5, 16), M.bulb, x, 6.15, 0.3); v.geo(cyl(0.12, 0.12, 0.5, 16), M.bulb, x, 5.15, 0.3); }
     LIGHTS.push([62.8, 7.0, 28.9, 6, 12, 'pbath']);
@@ -567,9 +592,9 @@ export function furnish(B, M) {
   // ================= HALL BATH
   {
     const v = BI(58.1, 43.25, FACE_N);
-    baseRun(v, M, { x0: 0, depth: 1.75, h: 3.0, mat: M.oak, top: M.quarzoBianco, hmat: M.brass, segs: [{ w: 1.6, k: 'dr3' }, { w: 1.6, k: 'doors2' }, { w: 1.6, k: 'doors2' }, { w: 1.6, k: 'dr3' }] });
+    baseRun(v, M, { x0: 0, depth: 1.75, h: 3.0, mat: M.oak, top: M.quarzoBianco, hmat: M.brass, segs: [{ w: 1.6, k: 'dr3' }, { w: 1.6, k: 'doors2' }, { w: 1.6, k: 'doors2' }, { w: 1.6, k: 'dr3' }], sinks: [1.6, 4.8].map(x => ({ x, w: 1.4, z0: 0.5, z1: 1.35 })) });
     v.box(M.quarzoBianco, 0, 3.0, 0, 6.4, 3.33, 0.06);
-    for (const x of [1.6, 4.8]) { v.box(M.porcelainWhite, x - 0.7, 2.86, 0.45, x + 0.7, 3.005, 1.3); faucet(v, M, x, 3.0, 0.35, M.brass, false); }
+    for (const x of [1.6, 4.8]) faucet(v, M, x, 3.0, 0.3, M.brass, false);
     mirror(v, M, 3.2, 5.3, 0.02, 5.0, 3.0, M.brass, 0.8);
     for (const x of [1.7, 4.7]) { v.box(M.brass, x - 0.7, 7.15, 0, x + 0.7, 7.45, 0.18); v.box(M.bulb, x - 0.6, 7.18, 0.18, x + 0.6, 7.42, 0.2); }
     LIGHTS.push([54.9, 7.0, 41.8, 6, 12, 'hbath']);
@@ -640,9 +665,9 @@ export function furnish(B, M) {
       const bt = B['b2' + variant]; const f = new Xf(bt, 64.3, 43.9, FACE_W);
       const A = variant === 'A';
       const metal = A ? M.brass : M.black;
-      baseRun(f, M, { x0: 0, depth: 1.75, h: 3.0, mat: A ? M.feltedWool : M.foggyDay, top: A ? M.calacatta : M.citrine, hmat: metal, style: 'plank', segs: [{ w: 3.33, k: 'dr3' }] });
+      baseRun(f, M, { x0: 0, depth: 1.75, h: 3.0, mat: A ? M.feltedWool : M.foggyDay, top: A ? M.calacatta : M.citrine, hmat: metal, style: 'plank', segs: [{ w: 3.33, k: 'dr3' }], sinks: [{ x: 1.66, w: 1.5, z0: 0.5, z1: 1.35 }] });
       f.box(A ? M.calacatta : M.citrine, 0, 3.0, 0, 3.33, 3.33, 0.06);
-      f.box(M.porcelainWhite, 0.9, 2.86, 0.45, 2.43, 3.005, 1.3); faucet(f, M, 1.66, 3.0, 0.35, metal, false);
+      faucet(f, M, 1.66, 3.0, 0.3, metal, false);
       if (A) { // rattan-wrapped arched mirror + brass sconce
         mirror(f, M, 1.66, 5.5, 0.02, 2.0, 3.0, M.rattan, 0.9);
         f.box(M.brass, 1.2, 7.5, 0, 2.1, 7.7, 0.2); f.geo(cyl(0.12, 0.12, 0.9, 12), M.bulb, 1.66, 7.6, 0.3, 0, 0, PI / 2);
@@ -670,18 +695,31 @@ export function furnish(B, M) {
   // ================= EXTERIOR: sconces, house numbers, landscaping
   {
     const s = (x, z, r) => { const f = F(x, z, r); f.box(M.black, -0.25, 5.6, 0, 0.25, 7.2, 0.08); f.box(M.black, -0.22, 6.0, 0.08, 0.22, 7.0, 0.55); f.box(M.bulb, -0.17, 6.05, 0.12, 0.17, 6.95, 0.5); };
-    s(29.75, 50.15, FACE_S); s(34.0, 50.15, FACE_S); s(-0.0, 48.2, FACE_S); s(18.45, 48.2, FACE_S); s(9.2, 48.2, FACE_S);
+    s(29.75, 50.15, FACE_S); s(34.0, 50.15, FACE_S);
+    // black gooseneck barn lights over the garage door (front image)
+    for (const x of [2.6, 16.6]) { const gn = F(x, 48.2); gn.box(M.black, -0.15, 9.3, 0.0, 0.15, 9.7, 0.1); gn.box(M.black, -0.04, 9.6, 0.1, 0.04, 9.66, 1.4); gn.geo(cyl(0.12, 0.65, 0.5, 20, true), M.black, 0, 9.3, 1.5); gn.geo(cyl(0.3, 0.3, 0.02, 16), M.bulb, 0, 9.06, 1.5); }
     const n = F(28.0, 53.0, FACE_S); n.box(M.black, -0.6, 6.0, 0, -0.35, 6.9, 0.05); n.box(M.black, -0.2, 6.0, 0, 0.05, 6.9, 0.05); n.box(M.black, 0.2, 6.0, 0, 0.45, 6.9, 0.05);
-    const mb = F(21.0, 87.0); mb.box(M.black, -0.08, -0.6, -0.08, 0.08, 3.4, 0.08); mb.rbox(M.black, 0, 3.75, 0, 0.8, 0.7, 1.6, 0.25, 3);
+    
     // olive trees and planting
     const tree = (x, z, s = 1) => { const f = F(x, z); f.geo(cyl(0.25 * s, 0.4 * s, 7 * s, 10), M.trunk, 0, -0.6 + 3.5 * s, 0, 0.08, 0, 0.05); const R = mulberry(Math.round(x * 3 + z)); for (let i = 0; i < 40; i++) { const a = R() * PI * 2, rr = R() * 5 * s, y = 7 * s + R() * 5 * s; f.geo(new THREE.IcosahedronGeometry((0.9 + R() * 1.2) * s, 0), M.olive, Math.cos(a) * rr, y, Math.sin(a) * rr, R(), R(), R(), 1, 0.65, 1); } f.solid(-0.5, -0.5, 0.5, 0.5); };
-    tree(24.0, 68.0); tree(52.0, 70.0, 1.15); tree(58.0, 11.0, 1.1);   // side-yard olive; the yard behind the hedge is natural slope
+    tree(47.0, 61.0, 1.15); tree(58.0, 11.0, 1.1);   // front olive (front image) and side-yard olive
     const agave = (x, z, s = 1) => { const f = F(x, z); for (let i = 0; i < 12; i++) { const a = i * PI * 2 / 12; f.geo(new THREE.ConeGeometry(0.18 * s, 2.0 * s, 4), M.agave, Math.cos(a) * 0.35 * s, -0.6 + 0.8 * s, Math.sin(a) * 0.35 * s, Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9); } };
-    for (const [x, z] of [[20.5, 55.3], [23.5, 56.2], [26.5, 55.3], [37, 57.5], [41, 57.0], [45, 57.6], [49, 57.0], [53, 57.6], [57, 57.0], [61, 57.5], [66.5, 30], [66.5, 38], [66.5, 46]]) agave(x, z, 0.9);
     const grass = (x, z) => { const f = F(x, z); for (let i = 0; i < 18; i++) { const a = i * 2.4; f.geo(new THREE.ConeGeometry(0.05, 2.4, 3), M.olive, Math.cos(a) * 0.25, 0.6, Math.sin(a) * 0.25, Math.cos(a) * 0.35, 0, Math.sin(a) * 0.35); } };
-    for (let x = 36; x < 64; x += 4) grass(x, 58.6);
-    const boxwood = (x, z, r = 1) => F(x, z).geo(new THREE.IcosahedronGeometry(r, 1), M.plant, 0, -0.6 + r * 0.8, 0, 0, 0, 0, 1, 0.8, 1);
-    for (const z of [58, 62, 66, 70, 74, 78, 82]) { boxwood(29.0, z, 0.8); boxwood(34.6, z, 0.8); }
+    // drought-tolerant front planting in decomposed granite (front image): agaves, lavender, grasses, sage, barrel cactus, boulders
+    const lav = M.lavender || (M.lavender = new THREE.MeshStandardMaterial({ color: 0x9a86b8, roughness: 1 }));
+    const sageM = M.sage || (M.sage = new THREE.MeshStandardMaterial({ color: 0x9aa58a, roughness: 1 }));
+    const rock = M.boulder || (M.boulder = new THREE.MeshStandardMaterial({ color: 0xb3aa9a, roughness: 1 }));
+    const mound = (x, z, r, mat, hs = 0.7) => F(x, z).geo(new THREE.IcosahedronGeometry(r, 1), mat, 0, -0.6 + r * hs * 0.6, 0, 0, 0, 0, 1, hs, 1);
+    const barrel = (x, z) => F(x, z).geo(new THREE.SphereGeometry(0.6, 12, 8), M.agave, 0, -0.35, 0, 0, 0, 0, 1, 0.9, 1);
+    const R = mulberry(77);
+    for (let k = 0; k < 44; k++) {
+      const x = k < 12 ? 19.5 + R() * 9.5 : 35.5 + R() * 28.5, z = (x > 33 ? 56.5 : 53.6) + R() * (x > 33 ? 12.5 : 15.5);
+      if (z > 68.8) continue;
+      [() => mound(x, z, 0.8 + R() * 0.4, lav), () => grass(x, z), () => mound(x, z, 0.7 + R() * 0.4, sageM), () => barrel(x, z)][k % 4]();
+    }
+    for (const [x, z, s2] of [[22.5, 60.0, 1.1], [37.5, 63.5, 1.0], [55.0, 65.0, 1.15], [60.5, 59.0, 1.0], [26.5, 55.6, 0.9], [41.0, 58.0, 0.9]]) agave(x, z, s2);
+    mound(41.0, 66.5, 1.6, rock, 0.6); mound(24.5, 66.0, 1.2, rock, 0.6);
+    for (const [x, z] of [[66.5, 30], [66.5, 38], [66.5, 46]]) agave(x, z, 0.9);
     plant(F(34.0, 52.6), M, 0, 0, { h: 5, potR: 1.0, pot: M.terracotta });
   }
 }
